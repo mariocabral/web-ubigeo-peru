@@ -112,6 +112,7 @@ src/styles/global.css
 public/_headers                   CSP, cabeceras de seguridad y caché (formato _headers de Cloudflare)
 wrangler.jsonc                    Cloudflare Workers solo con assets (sin `main`): sirve dist/
 .github/workflows/ci.yml          CI: tests + build en PR/push; deploy a Cloudflare desde main
+src/components/Licencia.astro     Aviso de licencia (AGPL-3.0 + enlace al código fuente), en todas las páginas
 src/pages/404.astro               Página 404 (la sirve Cloudflare con not_found_handling: 404-page)
 public/favicon.svg
 tests/                            vitest, 69 tests: ubigeo, coordenadas, colores, estilos, tabla
@@ -228,7 +229,11 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    automática. Hay que bajarlo a mano a `data/mef/`, convertirlo en build a JSON y cruzarlo con
    `tabla.json` por ubigeo (columnas y filtros nuevos, p. ej. turno o tipo de municipalidad).
    Mientras tanto, la tabla usa GeoDir.
-7. Si llega a necesitarse un backend: API Spring Boot separada y el frontend sigue estático
+7. ~~Licencia~~: hecho. Código bajo **AGPL-3.0-only** (`LICENSE`, `package.json`, sección en el README).
+   La web lo muestra con `src/components/Licencia.astro`: pie de página en `Base.astro` y pie del panel en el mapa,
+   con enlace al código fuente (lo exige la sección 13 de la AGPL). El texto de Wikipedia sigue en CC BY-SA 4.0.
+   Falta: que el repo de GitHub sea **público**, o el enlace «código fuente» no cumple la AGPL.
+8. Si llega a necesitarse un backend: API Spring Boot separada y el frontend sigue estático
    (actualizar `connect-src` en la CSP).
 
 ## Convenciones

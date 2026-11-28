@@ -104,3 +104,14 @@ Caché: `/_astro/*` es inmutable (nombres con hash). `/data/*` dura 1 hora, porq
 - **Worker de MapLibre 6**: se empaqueta como asset propio (`?url` + `setWorkerUrl`), porque Vite rompe la resolución relativa por defecto. Por eso la CSP permite `worker-src 'self' blob:`.
 - El bundle de MapLibre pesa ~1 MB minificado (~280 KB gzip), y Vite muestra una advertencia de tamaño de chunk. Es esperado.
 - Los nombres se insertan con `textContent`, nunca con `innerHTML`.
+
+## Licencia
+
+El código se publica bajo la **GNU Affero General Public License v3.0** (`AGPL-3.0-only`). Ver [`LICENSE`](LICENSE).
+Quien modifique este proyecto y lo ofrezca por la red (por ejemplo, como sitio web) debe publicar su código fuente bajo la misma licencia.
+
+Hay contenidos de terceros que mantienen su propia licencia:
+
+- El texto de `/ubigeo/` y los nombres de `src/lib/departamentos.ts` están adaptados de [Wikipedia](https://es.wikipedia.org/wiki/Ubigeo) y se distribuyen bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es).
+- Mapa base: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), servido por OpenFreeMap / OpenMapTiles.
+- Límites distritales: GeoDir (INEI). Su licencia está pendiente de revisión.

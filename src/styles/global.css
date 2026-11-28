@@ -209,3 +209,9 @@ html, body { margin: 0; height: 100%; }
 .tabla .codigo a { font: 600 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--color-principal); }
 .tabla .vacio { text-align: center; color: var(--color-suave); padding: 2rem; white-space: normal; }
 .paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.9rem; }
+
+/* ---------- Licencia ---------- */
+.licencia { margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--color-suave); }
+.licencia a { color: inherit; }
+.panel .licencia { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+.pie { max-width: 72rem; margin: 0 auto; padding: 1rem 1.25rem 2rem; }
