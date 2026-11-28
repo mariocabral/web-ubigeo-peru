@@ -3,12 +3,11 @@ import {
   NavigationControl,
   setWorkerUrl,
   type ExpressionSpecification,
-  type StyleSpecification,
 } from 'maplibre-gl';
 // MapLibre 6 resuelve su worker relativo al módulo, lo que se rompe al empaquetar con Vite.
 // Se emite el worker como asset propio (mismo origen, compatible con la CSP) y se registra explícitamente.
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { COLORES } from '../lib/colores';
+import { COLORES, OPACIDADES } from '../lib/colores';
 import { bboxDe, resolver, type Indice, type Nivel, type Resolucion } from '../lib/ubigeo';
 
 const NIVELES: Nivel[] = ['departamento', 'provincia', 'distrito'];
@@ -20,12 +19,10 @@ setWorkerUrl(urlWorker);
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const url = (archivo: string) => `${base}data/${archivo}`;
 
-// Sin mapa base de terceros: solo un fondo liso y los polígonos propios.
-const estilo: StyleSpecification = {
-  version: 8,
-  sources: {},
-  layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': COLORES.fondo } }],
-};
+// Mapa base: tiles vectoriales de OpenStreetMap servidos por OpenFreeMap (sin API key).
+// Estilo claro y de bajo contraste para que resalten los colores propios.
+// Si cambia el proveedor (p. ej. PMTiles propio), actualizar también connect-src en public/_headers.
+const ESTILO_BASE = 'https://tiles.openfreemap.org/styles/positron';
 
 function colorRelleno(r: Resolucion | null): ExpressionSpecification | string {
   if (!r || !r.consulta) return COLORES.neutro;
@@ -34,6 +31,16 @@ function colorRelleno(r: Resolucion | null): ExpressionSpecification | string {
     ['in', ['get', 'ubigeo'], ['literal', r.coincidencias]], COLORES.principal,
     ['in', ['get', 'ubigeo'], ['literal', r.vecinos]], COLORES.vecino,
     COLORES.resto,
+  ];
+}
+
+function opacidadRelleno(r: Resolucion | null): ExpressionSpecification | number {
+  if (!r || !r.consulta) return OPACIDADES.neutro;
+  return [
+    'case',
+    ['in', ['get', 'ubigeo'], ['literal', r.coincidencias]], OPACIDADES.principal,
+    ['in', ['get', 'ubigeo'], ['literal', r.vecinos]], OPACIDADES.vecino,
+    OPACIDADES.resto,
   ];
 }
 
@@ -46,14 +53,18 @@ export async function iniciarMapa() {
 
   const mapa = new MapaGL({
     container: 'mapa',
-    style: estilo,
+    style: ESTILO_BASE,
     bounds: PERU,
     fitBoundsOptions: { padding: 24 },
-    attributionControl: false,
+    // Atribución obligatoria (© OpenStreetMap / OpenMapTiles): la aportan las fuentes del estilo.
+    attributionControl: { compact: true },
     dragRotate: false,
   });
   mapa.addControl(new NavigationControl({ showCompass: false }), 'top-right');
   await mapa.once('load');
+
+  // Las capas propias van debajo de las etiquetas del mapa base, para que los nombres sigan visibles.
+  const primeraEtiqueta = mapa.getStyle().layers.find((capa) => capa.type === 'symbol')?.id;
 
   for (const nivel of NIVELES) {
     mapa.addSource(nivel, { type: 'geojson', data: url(`${nivel}.geojson`) });
@@ -62,15 +73,19 @@ export async function iniciarMapa() {
       type: 'fill',
       source: nivel,
       layout: { visibility: nivel === 'departamento' ? 'visible' : 'none' },
-      paint: { 'fill-color': COLORES.neutro },
-    });
+      paint: { 'fill-color': COLORES.neutro, 'fill-opacity': OPACIDADES.neutro },
+    }, primeraEtiqueta);
     mapa.addLayer({
       id: `${nivel}-borde`,
       type: 'line',
       source: nivel,
       layout: { visibility: nivel === 'departamento' ? 'visible' : 'none' },
-      paint: { 'line-color': COLORES.borde, 'line-width': nivel === 'distrito' ? 0.4 : 0.8 },
-    });
+      paint: {
+        'line-color': COLORES.borde,
+        'line-opacity': 0.6,
+        'line-width': nivel === 'distrito' ? 0.4 : 0.8,
+      },
+    }, primeraEtiqueta);
 
     // Clic en una unidad: completa el input con su ubigeo.
     mapa.on('click', `${nivel}-relleno`, (e) => {
@@ -131,6 +146,7 @@ export async function iniciarMapa() {
 
     mostrarNivel(r.nivel);
     mapa.setPaintProperty(`${r.nivel}-relleno`, 'fill-color', colorRelleno(r));
+    mapa.setPaintProperty(`${r.nivel}-relleno`, 'fill-opacity', opacidadRelleno(r));
     renderPanel(r);
 
     // Encuadra coincidencias + vecinos para dar contexto.

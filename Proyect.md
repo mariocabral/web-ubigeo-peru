@@ -36,8 +36,14 @@ Alternativas evaluadas: Leaflet, MapLibre GL, OpenLayers, D3/SVG, deck.gl.
 - Tiene licencia BSD-3, a diferencia de Mapbox GL, que es propietario y requiere token.
 - Leaflet está en modo mantenimiento. A esta escala (~1,800 polígonos) el rendimiento no
   decide la elección.
-- **Sin mapa base de terceros:** el estilo es solo un fondo liso y los polígonos propios,
-  así no dependemos de ningún proveedor de tiles y la CSP queda simple.
+- **Mapa base: OpenFreeMap** (estilo `positron`, tiles vectoriales de OpenStreetMap, sin API key
+  ni límites). Opciones descartadas: Google Maps (API key, facturación y términos que restringen
+  mezclarlo con capas propias en otro renderer), `tile.openstreetmap.org` (raster, su política de
+  uso no admite apps en producción), MapTiler/Stadia/Carto (key expuesta en el frontend y cuotas).
+  Riesgo: es un tercero sin SLA. La URL está en la constante `ESTILO_BASE` de `mapa.ts`, así que
+  se puede migrar a PMTiles propio (Protomaps) sin tocar el resto.
+  Las capas propias se insertan debajo de la primera capa `symbol` (etiquetas) y el relleno es
+  semitransparente (`OPACIDADES` en `colores.ts`). La atribución © OpenStreetMap es obligatoria.
 
 ### Datos: preprocesados en build
 `scripts/build-geo.mjs` (mapshaper + topojson-client):
@@ -97,8 +103,8 @@ topojson-client ^3.1.0, vitest ^3.2.0.
   setWorkerUrl(urlWorker);
   ```
   **No quitar esto**, o el mapa queda en blanco con "Worker failed to load".
-- **CSP:** necesita `worker-src 'self' blob:` y `style-src 'unsafe-inline'` (estilos que inyecta
-  Astro y MapLibre). Si se agrega un recurso externo, actualizar `public/_headers`.
+- **CSP:** necesita `worker-src 'self' blob:`, `style-src 'unsafe-inline'` (estilos que inyecta
+  Astro y MapLibre) y `connect-src https://tiles.openfreemap.org` (estilo, tiles, glyphs y sprites). Si se agrega un recurso externo, actualizar `public/_headers`.
 - **Tamaño del bundle:** el JS de MapLibre pesa ~1 MB minificado (~280 KB gzip). La advertencia
   de Vite sobre chunks grandes es esperada.
 - **Entorno de la sesión inicial:** se generó desde una sesión sin permiso de borrado, por eso no
@@ -122,7 +128,9 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    - tooltip al pasar el mouse,
    - accesibilidad del mapa (tabla alternativa de resultados),
    - si el peso de los datos molesta: PMTiles/vector tiles o carga del nivel distrito bajo demanda,
-   - CI (tests + build), deploy estático (Cloudflare Pages / Netlify / GCS + CDN).
+   - CI (tests + build), deploy estático (Cloudflare Pages / Netlify / GCS + CDN),
+   - mapa base propio: extraer un `.pmtiles` del Perú (Protomaps) y servirlo desde un bucket/CDN
+     propio, con fuentes y sprites propios, para no depender de OpenFreeMap (CSP de vuelta a `'self'`).
 6. Si llega a necesitarse un backend: API Spring Boot separada y el frontend sigue estático
    (actualizar `connect-src` en la CSP).
 

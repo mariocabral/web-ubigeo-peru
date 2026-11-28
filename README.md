@@ -17,7 +17,7 @@ También se puede hacer clic en una unidad para cargar su ubigeo, y compartir un
 ## Stack
 
 - **Astro** en modo `static`: no hay runtime de servidor (sin SSR, endpoints ni actions). El resultado es HTML/JS/JSON que se sirve desde cualquier CDN.
-- **MapLibre GL JS** (WebGL, BSD-3) sin mapa base de terceros: solo un fondo liso y los polígonos propios.
+- **MapLibre GL JS** (WebGL, BSD-3) con mapa base de [OpenFreeMap](https://openfreemap.org) (tiles vectoriales de OpenStreetMap, sin API key). Datos del mapa base © colaboradores de OpenStreetMap.
 - **mapshaper + topojson-client**, solo en build, para simplificar la geometría y calcular vecinos.
 
 ## Uso
