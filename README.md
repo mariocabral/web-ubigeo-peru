@@ -19,6 +19,7 @@ También se puede hacer clic en una unidad para cargar su ubigeo, y compartir un
 - **Astro** en modo `static`: no hay runtime de servidor (sin SSR, endpoints ni actions). El resultado es HTML/JS/JSON que se sirve desde cualquier CDN.
 - **MapLibre GL JS** (WebGL, BSD-3) con mapa base de [OpenFreeMap](https://openfreemap.org) (tiles vectoriales de OpenStreetMap, sin API key). Datos del mapa base © colaboradores de OpenStreetMap.
 - **mapshaper + topojson-client**, solo en build, para simplificar la geometría y calcular vecinos.
+- Polígonos de **GeoDir** (codificación INEI, 1,874 distritos). La vista general usa una versión simplificada. Las unidades resaltadas se dibujan con la geometría completa, que se carga bajo demanda por departamento.
 
 ## Uso
 
@@ -35,7 +36,8 @@ pnpm test         # tests de la lógica de resolución (vitest)
 ## Estructura
 
 ```
-data/raw/peru_distrital.geojson   Fuente: polígonos distritales con IDDIST, NOMB*
+data/geodir/geodir_ubigeo_inei.*  Fuente: shapefile distrital de GeoDir (ubigeo, distrito, provincia, departamen)
+data/raw/peru_distrital.geojson   Fuente anterior (ya no se usa)
 scripts/build-geo.mjs             Build de geometría → public/data/ (gitignored)
 src/lib/ubigeo.ts                 Lógica pura: nivel, coincidencias por prefijo, vecinos, bbox
 src/lib/colores.ts                Paleta (sincronizar con src/styles/global.css)
@@ -47,15 +49,17 @@ tests/ubigeo.test.ts
 
 ### Datos generados (`public/data/`)
 
-- `departamento.geojson`, `provincia.geojson`, `distrito.geojson`: cada feature con `ubigeo` y `nombre` (más `provincia` y `departamento` según el nivel).
-- `indice.json`: `{ nivel: { ubigeo: { nombre, bbox, vecinos[] } } }`. La adyacencia se calcula sobre una topología *snapeada*, así que dos unidades son vecinas si comparten un borde.
+- `departamento.geojson`, `provincia.geojson`, `distrito.geojson`: base simplificada de todo el Perú (features solo con `ubigeo`).
+- `detalle/<nivel>/<dd>.geojson`: geometría completa del nivel, partida por departamento `dd`. Se descarga solo para lo resaltado.
+- `indice.json`: `{ nivel: { ubigeo: { nombre, provincia?, departamento?, bbox, vecinos[] } } }`. La adyacencia y el bbox se calculan sobre la geometría completa *snapeada*, así que dos unidades son vecinas si comparten un borde.
 
-Para ajustar el detalle de los polígonos, cambia `SIMPLIFICACION` en `scripts/build-geo.mjs`: más porcentaje significa más detalle y más peso.
+`SIMPLIFICACION` en `scripts/build-geo.mjs` ajusta solo el peso de la vista general. El detalle de lo resaltado siempre es completo.
 
 ## Datos: pendientes antes de producción
 
-- La fuente actual es [juaneladio/peru-geojson](https://github.com/juaneladio/peru-geojson) (`peru_distrital_simple.geojson`). Tiene **1,826 distritos**, menos que la cantidad vigente, porque no incluye los distritos creados más recientemente. Conviene reemplazarla por la cartografía oficial vigente (INEI / Geo Perú) y revisar su licencia.
-- **INEI vs RENIEC**: algunos ubigeos difieren entre ambas codificaciones. Hay que definir cuál usa la web. Si cambia la fuente o sus nombres de campos, solo hay que ajustar `normalizar()` en `scripts/build-geo.mjs`.
+- La fuente es el shapefile de **GeoDir** (`data/geodir/`, 1,874 distritos, codificación INEI). Falta revisar su licencia antes de publicar.
+- El `.dbf` viene en latin1. Hay dos correcciones manuales en `scripts/build-geo.mjs`: `VECINOS_EXTRA` (La Punta ↔ Callao) y `PROVINCIAS_CORREGIDAS` (1608 = Putumayo).
+- **INEI vs RENIEC**: algunos ubigeos difieren entre ambas codificaciones. Si cambia la fuente o sus nombres de campos, solo hay que ajustar `normalizar()` en `scripts/build-geo.mjs`.
 
 ## Notas técnicas
 

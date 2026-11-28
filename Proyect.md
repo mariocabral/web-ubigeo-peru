@@ -47,36 +47,54 @@ Alternativas evaluadas: Leaflet, MapLibre GL, OpenLayers, D3/SVG, deck.gl.
 
 ### Datos: preprocesados en build
 `scripts/build-geo.mjs` (mapshaper + topojson-client):
-1. Normaliza los atributos de la fuente (`IDDIST`, `NOMBDIST`, `NOMBPROV`, `NOMBDEP`) a
-   `ubigeo`, `nombre`, `provincia`, `departamento`.
-2. Genera 3 niveles disolviendo por prefijo (`ubigeo_dep` = 2 dígitos, `ubigeo_prov` = 4).
-3. Hace snap y simplifica preservando topología (`SIMPLIFICACION`: dep 6%, prov 12%, dist 35%).
-4. Calcula la adyacencia por nivel con `neighbors()` sobre TopoJSON y el bbox de cada unidad.
-5. Escribe en `public/data/` (gitignored): `{departamento,provincia,distrito}.geojson` y
-   `indice.json` = `{ nivel: { ubigeo: { nombre, provincia?, departamento?, bbox, vecinos[] } } }`.
+1. Lee el shapefile de GeoDir (`data/geodir/geodir_ubigeo_inei.{shp,shx,dbf}`, codificación
+   INEI, 1,874 distritos, ~196 mil vértices). El `.dbf` viene en **latin1** (no tiene `.cpg`) y no
+   hay `.prj`: las coordenadas ya están en lon/lat WGS84.
+2. Normaliza los atributos (`ubigeo`, `distrito`, `provincia`, `departamen`) a
+   `ubigeo`, `nombre`, `provincia`, `departamento`. Valida ubigeos de 6 dígitos sin duplicados.
+3. Genera 3 niveles disolviendo por prefijo (`ubigeo_dep` = 2 dígitos, `ubigeo_prov` = 4), con snap y `-clean`.
+4. Calcula la adyacencia (`neighbors()`) y el bbox **sobre la geometría completa**, más las
+   correcciones de `VECINOS_EXTRA`.
+5. Escribe en `public/data/` (gitignored; se borra y regenera en cada build) dos versiones:
+   - **base** `{departamento,provincia,distrito}.geojson`: simplificada preservando topología
+     (`SIMPLIFICACION`: dep 3%, prov 4%, dist 6%), 5 decimales. Para la vista general.
+   - **detalle** `detalle/<nivel>/<dd>.geojson`: geometría completa (6 decimales, la precisión de
+     la fuente), partida por departamento. El navegador la pide solo para lo resaltado.
+   - `indice.json` = `{ nivel: { ubigeo: { nombre, provincia?, departamento?, bbox, vecinos[] } } }`.
+   Los GeoJSON solo llevan `ubigeo` en sus propiedades (los nombres están en el índice).
 
-Tamaños actuales: dep 39 KB, prov 138 KB, dist 693 KB, más el índice (~380 KB).
+Tamaños actuales:
+- base: dep 39 KB, prov 135 KB, dist 760 KB;
+- detalle: dep 950 KB, prov 2.2 MB, dist 5.5 MB en total (el mayor archivo es `distrito/21` con 426 KB);
+- índice: ~380 KB.
+Se descarga solo el detalle de los departamentos que tocan las unidades resaltadas.
 
 ## Arquitectura
 
 ```
-data/raw/peru_distrital.geojson   Fuente cruda (juaneladio/peru-geojson, 1,826 distritos)
+data/geodir/geodir_ubigeo_inei.*  Fuente: shapefile distrital de GeoDir (INEI, 1,874 distritos)
+data/raw/peru_distrital.geojson   Fuente anterior (juaneladio/peru-geojson, 1,826). Ya no se usa
 scripts/build-geo.mjs             Build de geometría → public/data/  (corre en predev/prebuild)
-src/lib/ubigeo.ts                 Lógica PURA (testeable): normalizarConsulta, nivelPara, resolver, bboxDe
+src/lib/ubigeo.ts                 Lógica PURA (testeable): normalizarConsulta, nivelPara, resolver, bboxDe, departamentosDe
 src/lib/colores.ts                Paleta. Sincronizar a mano con las variables --color-* de global.css
 src/scripts/mapa.ts               MapLibre + DOM: capas por nivel, input, panel, clic, ?u= en la URL
 src/pages/index.astro             Única página (panel lateral + mapa)
 src/styles/global.css
 public/_headers                   CSP y cabeceras de seguridad (formato Netlify / Cloudflare Pages)
 public/favicon.svg
-tests/ubigeo.test.ts              vitest, 14 tests sobre src/lib/ubigeo.ts
+tests/ubigeo.test.ts              vitest, 16 tests sobre src/lib/ubigeo.ts
 ```
 
 Comportamiento de `mapa.ts`:
-- Hay 2 capas por nivel (`<nivel>-relleno`, `<nivel>-borde`). Solo el nivel activo está visible.
+- Hay 2 capas base por nivel (`<nivel>-relleno`, `<nivel>-borde`). Solo el nivel activo está visible.
+- Encima hay una fuente `detalle` (capas `detalle-relleno` y `detalle-borde`) con la geometría
+  completa de coincidencias + vecinos. Al escribir, primero se resalta la base simplificada. Después
+  se cargan los archivos `detalle/<nivel>/<dd>.geojson` necesarios (con caché; ver
+  `departamentosDe`), se dibujan y se ocultan esas unidades en la base con `setFilter`.
+  Las respuestas de consultas viejas se descartan (`ultimaSolicitud`). Si el detalle falla, queda la base.
 - `fill-color`: `['case', ['in', ubigeo, coincidencias], principal, ['in', ubigeo, vecinos], vecino, resto]`.
   Con el input vacío todo se pinta con el color neutro.
-- `fitBounds` al bbox de coincidencias + vecinos (padding 48, maxZoom 10). Sin coincidencias, a todo el Perú.
+- `fitBounds` al bbox de coincidencias + vecinos (padding 48, maxZoom 12). Sin coincidencias, a todo el Perú.
 - Clic en una unidad: pone su ubigeo en el input. La URL se mantiene en `?u=<ubigeo>` (`history.replaceState`).
 - Los nombres se insertan con `textContent` (nunca `innerHTML`).
 
@@ -110,15 +128,23 @@ topojson-client ^3.1.0, vitest ^3.2.0.
 - **Entorno de la sesión inicial:** se generó desde una sesión sin permiso de borrado, por eso no
   se inicializó git. Si `node_modules` o `dist` quedaron inconsistentes:
   `rm -rf node_modules dist && pnpm install`.
-- La única unidad sin vecinos es `211302 ANAPIA` (isla del lago Titicaca). Es correcto.
+- Las únicas unidades sin vecinos son `211302 Anapia` y `210103 Amantani` (islas del lago Titicaca). Es correcto.
+- **Correcciones de la fuente** (en `scripts/build-geo.mjs`):
+  - `VECINOS_EXTRA`: `070105 La Punta` ↔ `070101 Callao`. En GeoDir solo se tocan en un vértice
+    (hay una rendija abierta al mar). Subir `snap-interval` lo arregla, pero rompe 13 pares de
+    vecinos reales, y `-clean gap-fill-area` no la cierra.
+  - `PROVINCIAS_CORREGIDAS`: GeoDir rotula la provincia `1608` como "Maynas" (igual que la `1601`),
+    pero es **Putumayo**.
+- Los nombres de GeoDir traen ñ pero no tildes en vocales (`Camana`, `Huanuco`, `Apurimac`).
 
 ## Pendientes / próximos pasos
 
-1. **Datos oficiales:** la fuente actual está desactualizada (1,826 distritos frente a los
-   ~1,890 vigentes). Reemplazar por la cartografía vigente (INEI / Geo Perú), revisar su licencia
-   y ajustar `normalizar()` si cambian los nombres de campos.
-2. **INEI vs RENIEC:** algunos ubigeos difieren entre ambas codificaciones. Decidir cuál usar
-   (o mantener una tabla de equivalencias).
+1. **Datos oficiales:** ~~reemplazar la fuente de 1,826 distritos~~. Hecho: ahora se usa GeoDir
+   (1,874 distritos, unas 7 veces más vértices). Falta: **revisar la licencia de GeoDir**,
+   confirmar contra el listado vigente del INEI si faltan distritos creados después y, si se
+   quiere, agregar las tildes a los nombres. Decidir si se borra `data/raw/`.
+2. **INEI vs RENIEC:** GeoDir usa la codificación INEI. Si hace falta la de RENIEC, mantener una
+   tabla de equivalencias. GeoDir también trae `poblacion` y `superficie`, que hoy no se usan.
 3. ~~`git init` y primer commit.~~ Hecho. Gestor de paquetes: pnpm (`packageManager` en `package.json`).
 4. Decidir qué cuenta como "vecino" en consultas parciales. Hoy se usan las unidades del mismo
    nivel (escribir `15` resalta departamentos vecinos; con un prefijo de distrito, los distritos

@@ -67,3 +67,11 @@ export function bboxDe(
   }
   return [minX, minY, maxX, maxY];
 }
+
+/**
+ * Departamentos (2 primeros dígitos) que contienen a las unidades indicadas, sin repetir y
+ * ordenados. El detalle de la geometría está partido por departamento: esto dice qué cargar.
+ */
+export function departamentosDe(ubigeos: string[]): string[] {
+  return [...new Set(ubigeos.map((u) => u.slice(0, 2)))].sort();
+}

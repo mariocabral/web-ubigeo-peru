@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bboxDe, nivelPara, normalizarConsulta, resolver, type Indice } from '../src/lib/ubigeo';
+import {
+  bboxDe,
+  departamentosDe,
+  nivelPara,
+  normalizarConsulta,
+  resolver,
+  type Indice,
+} from '../src/lib/ubigeo';
 
 const u = (vecinos: string[], bbox: [number, number, number, number] = [0, 0, 1, 1]) => ({
   nombre: 'X', bbox, vecinos,
@@ -58,5 +65,15 @@ describe('bboxDe', () => {
     const unidades = { a: u([], [0, 0, 1, 1]), b: u([], [-2, 0.5, 0.5, 3]) };
     expect(bboxDe(['a', 'b'], unidades)).toEqual([-2, 0, 1, 3]);
     expect(bboxDe([], unidades)).toBeNull();
+  });
+});
+
+describe('departamentosDe', () => {
+  it('vacío no pide ningún departamento', () => {
+    expect(departamentosDe([])).toEqual([]);
+  });
+
+  it('toma los 2 primeros dígitos de cualquier nivel, sin repetir y ordenados', () => {
+    expect(departamentosDe(['150101', '07', '1501', '070105', '15'])).toEqual(['07', '15']);
   });
 });
