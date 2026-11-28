@@ -1,0 +1,14 @@
+// Despliegue en Cloudflare Workers solo con assets estáticos: no hay `main`, así que no corre
+// código de servidor propio (el frontend sigue 100 % estático). Cabeceras y CSP: public/_headers.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "peru-ubigeo",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // /tabla → /tabla/ (Astro genera tabla/index.html).
+    "html_handling": "auto-trailing-slash",
+    // Rutas inexistentes: dist/404.html con estado 404.
+    "not_found_handling": "404-page"
+  }
+}

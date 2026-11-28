@@ -2,7 +2,8 @@
 // Esqueleto común de todas las páginas: <head>, barra de navegación y contenido.
 import '../styles/global.css';
 
-export type Seccion = 'mapa' | 'ubigeo' | 'tabla';
+/** 'ninguna': páginas fuera de la navegación (p. ej. 404), sin enlace marcado como actual. */
+export type Seccion = 'mapa' | 'ubigeo' | 'tabla' | 'ninguna';
 
 interface Props {
   titulo: string;

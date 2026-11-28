@@ -29,6 +29,19 @@ El ubigeo es jerárquico: 2 dígitos = departamento, 4 = provincia, 6 = distrito
   ubigeo, auth), hacerlo como **servicio aparte (Spring Boot)**, no con SSR, endpoints ni
   actions de Astro.
 
+### Hosting: Cloudflare Workers con assets estáticos
+- Se eligió por: soporte nativo de `public/_headers` (la CSP depende de cabeceras HTTP), ancho de banda
+  gratis e ilimitado para assets, PoP en Lima, TLS y dominio propio gratis. Cloudflare recomienda Workers
+  por sobre Pages para proyectos nuevos.
+- Descartados: **GitHub Pages** (no admite cabeceras propias, y `frame-ancestors` no funciona en `<meta>`),
+  Netlify (techo de tráfico en el plan gratuito) y GCS/Firebase (egreso pagado y cabeceras duplicadas en otro
+  formato). Si el backend Spring Boot va a GCP, el frontend puede seguir en Cloudflare.
+- El Worker **no tiene código** (`wrangler.jsonc` sin `main`): no agregar `main` ni lógica de servidor ahí.
+- Caché en `_headers`: `/_astro/*` inmutable (hash en el nombre). `/data/*` con `max-age=3600`, porque los
+  archivos de `build-geo.mjs` no llevan hash. Si se les agrega hash, se puede subir.
+- Deploy: `.github/workflows/ci.yml` (job `deploy` solo en `main`, con los secretos `CLOUDFLARE_API_TOKEN` y
+  `CLOUDFLARE_ACCOUNT_ID`) o a mano con `pnpm deploy`. Local con cabeceras reales: `pnpm cf:dev`.
+
 ### Librería de mapas: MapLibre GL JS (no Leaflet)
 Alternativas evaluadas: Leaflet, MapLibre GL, OpenLayers, D3/SVG, deck.gl.
 - MapLibre usa WebGL. Resaltar mientras se escribe es solo cambiar una expresión de
@@ -96,7 +109,10 @@ src/scripts/barra.ts              Búsqueda de la barra (en /ubigeo/ y /tabla/):
 src/lib/tabla.ts                  Lógica PURA de la tabla: filtrarFilas, ordenarFilas, paginar, opciones, filtros↔URL
 src/lib/departamentos.ts          Los 25 códigos departamentales con nombre oficial (con tildes)
 src/styles/global.css
-public/_headers                   CSP y cabeceras de seguridad (formato Netlify / Cloudflare Pages)
+public/_headers                   CSP, cabeceras de seguridad y caché (formato _headers de Cloudflare)
+wrangler.jsonc                    Cloudflare Workers solo con assets (sin `main`): sirve dist/
+.github/workflows/ci.yml          CI: tests + build en PR/push; deploy a Cloudflare desde main
+src/pages/404.astro               Página 404 (la sirve Cloudflare con not_found_handling: 404-page)
 public/favicon.svg
 tests/                            vitest, 69 tests: ubigeo, coordenadas, colores, estilos, tabla
 ```
@@ -150,6 +166,8 @@ pnpm build        # prebuild: pnpm run geo → dist/
 pnpm preview
 pnpm test         # vitest run
 pnpm geo          # solo regenerar public/data
+pnpm cf:dev       # build + wrangler dev (http://localhost:8787, con las cabeceras de _headers)
+pnpm deploy       # build + wrangler deploy a Cloudflare
 ```
 
 Versiones: Node ≥ 22 (`.nvmrc`), astro ^7.4.13, maplibre-gl ^6.20.0, mapshaper ^0.8.14,
@@ -200,7 +218,8 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    - tooltip al pasar el mouse,
    - accesibilidad del mapa (hoy la alternativa es la vista de tabla),
    - si el peso de los datos molesta: PMTiles/vector tiles o carga del nivel distrito bajo demanda,
-   - CI (tests + build), deploy estático (Cloudflare Pages / Netlify / GCS + CDN),
+   - ~~CI (tests + build), deploy estático~~: hecho (Cloudflare Workers + GitHub Actions). Falta: crear el repo
+     en GitHub, cargar los secretos de Cloudflare y, cuando se compre, conectar el dominio propio,
    - mapa base propio: extraer un `.pmtiles` del Perú (Protomaps) y servirlo desde un bucket/CDN
      propio, con fuentes y sprites propios, para no depender de OpenFreeMap (CSP de vuelta a `'self'`).
 6. **Datos del MEF para la tabla (pendiente):** se pidió usar el

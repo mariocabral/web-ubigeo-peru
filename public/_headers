@@ -1,4 +1,4 @@
-# Cabeceras de seguridad (formato Netlify / Cloudflare Pages).
+# Cabeceras de seguridad y caché (formato _headers de Cloudflare Workers/Pages; también Netlify).
 # MapLibre crea su web worker desde un blob:, por eso worker-src incluye blob:.
 # El mapa base (estilo, tiles, glyphs y sprites) viene de OpenFreeMap: connect-src lo incluye.
 /*
@@ -6,3 +6,12 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Assets de Astro: el nombre lleva hash, cambian de URL en cada build.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Datos generados por scripts/build-geo.mjs: nombres SIN hash, así que caché corta.
+/data/*
+  Cache-Control: public, max-age=3600, must-revalidate

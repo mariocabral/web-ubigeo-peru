@@ -56,8 +56,10 @@ src/layouts/Base.astro            Esqueleto común + barra de navegación
 src/pages/                        index (mapa), ubigeo (explicación), tabla
 src/scripts/tabla.ts              Vista de tabla (DOM)
 src/lib/tabla.ts                  Lógica pura de la tabla: filtros, orden, paginación
-public/_headers                   CSP y cabeceras de seguridad (Netlify / Cloudflare Pages)
-tests/                            ubigeo, colores, estilos y tabla (vitest)
+public/_headers                   CSP, cabeceras de seguridad y caché (Cloudflare)
+wrangler.jsonc                    Despliegue en Cloudflare Workers (solo assets de dist/)
+.github/workflows/ci.yml          CI: tests + build en cada PR; deploy desde main
+tests/                            ubigeo, coordenadas, colores, estilos y tabla (vitest)
 ```
 
 ### Datos generados (`public/data/`)
@@ -67,6 +69,29 @@ tests/                            ubigeo, colores, estilos y tabla (vitest)
 - `indice.json`: `{ nivel: { ubigeo: { nombre, provincia?, departamento?, bbox, vecinos[] } } }`. La adyacencia y el bbox se calculan sobre la geometría completa *snapeada*, así que dos unidades son vecinas si comparten un borde.
 
 `SIMPLIFICACION` en `scripts/build-geo.mjs` ajusta solo el peso de la vista general. El detalle de lo resaltado siempre es completo.
+
+## Despliegue (Cloudflare Workers)
+
+El sitio se publica como un Worker **solo de assets** (`wrangler.jsonc`, sin `main`). Cloudflare sirve
+`dist/` desde su CDN y no corre código de servidor propio. Las cabeceras (CSP, HSTS, caché) salen de
+`public/_headers`.
+
+```bash
+pnpm cf:dev       # build + wrangler dev: sirve dist/ con las cabeceras reales en http://localhost:8787
+pnpm deploy       # build + wrangler deploy (requiere `pnpm wrangler login` o CLOUDFLARE_API_TOKEN)
+```
+
+**Automático:** `.github/workflows/ci.yml` corre tests y build en cada PR y push. En `main`, además,
+despliega el `dist/` probado. Secretos necesarios en GitHub (*Settings → Secrets and variables → Actions*):
+
+- `CLOUDFLARE_API_TOKEN`: token con la plantilla «Edit Cloudflare Workers»,
+- `CLOUDFLARE_ACCOUNT_ID`: aparece en el panel de Cloudflare (Workers & Pages → Overview).
+
+La URL inicial es `https://peru-ubigeo.<subdominio>.workers.dev`. **Dominio propio:** con los DNS del dominio
+en Cloudflare, se agrega en *Workers & Pages → peru-ubigeo → Settings → Domains & Routes → Custom domain*.
+El TLS es automático y no hace falta tocar la CSP, porque usa `'self'`.
+
+Caché: `/_astro/*` es inmutable (nombres con hash). `/data/*` dura 1 hora, porque esos nombres no llevan hash.
 
 ## Datos: pendientes antes de producción
 

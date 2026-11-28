@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base titulo="Página no encontrada" descripcion="La página que buscas no existe" seccion="ninguna">
+  <main class="contenido">
+    <h1>Página no encontrada</h1>
+    <p class="entradilla">La dirección que abriste no existe o cambió.</p>
+    <p><a href={base}>Ir al mapa de ubigeos</a> · <a href={`${base}tabla/`}>Ver la tabla de distritos</a></p>
+  </main>
+</Base>
