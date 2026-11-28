@@ -12,6 +12,14 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 // Se emite el worker como asset propio (mismo origen, compatible con la CSP) y se registra explícitamente.
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { COLORES, opacidades, TRANSPARENCIA_INICIAL, type Opacidades } from '../lib/colores';
+import {
+  candidatosPorBbox,
+  contienePunto,
+  formatearPunto,
+  leerCoordenadas,
+  PERU,
+  type Punto,
+} from '../lib/coordenadas';
 import { combinarEstilos } from '../lib/estilos';
 import { ControlDeslizador, ControlInterruptor } from './controles';
 import {
@@ -26,9 +34,11 @@ import {
 type Rasgo = Feature<Geometry, { ubigeo: string }>;
 
 const NIVELES: Nivel[] = ['departamento', 'provincia', 'distrito'];
-const PERU: [number, number, number, number] = [-81.4, -18.4, -68.6, 0.1];
 const MAX_RESULTADOS = 12;
 const VACIO: FeatureCollection = { type: 'FeatureCollection', features: [] };
+const ESPERA_COORDENADAS_MS = 450;
+
+type Modo = 'ubigeo' | 'coordenadas';
 
 setWorkerUrl(urlWorker);
 
@@ -105,6 +115,10 @@ function sinResaltados(ubigeos: string[]): FilterSpecification {
 
 export async function iniciarMapa() {
   const input = document.querySelector<HTMLInputElement>('#ubigeo')!;
+  const inputCoordenadas = document.querySelector<HTMLInputElement>('#coordenadas')!;
+  const campoUbigeo = document.querySelector<HTMLElement>('#campo-ubigeo')!;
+  const campoCoordenadas = document.querySelector<HTMLElement>('#campo-coordenadas')!;
+  const radiosModo = [...document.querySelectorAll<HTMLInputElement>('input[name="modo"]')];
   const estado = document.querySelector<HTMLElement>('#estado')!;
   const lista = document.querySelector<HTMLUListElement>('#resultados')!;
 
@@ -167,18 +181,45 @@ export async function iniciarMapa() {
   }, primeraEtiqueta);
   const fuenteDetalle = mapa.getSource<GeoJSONSource>('detalle')!;
 
-  // Clic en una unidad: completa el input con su ubigeo.
+  // Punto de la búsqueda por coordenadas, encima de todo (también de las etiquetas).
+  mapa.addSource('punto', { type: 'geojson', data: VACIO });
+  mapa.addLayer({
+    id: 'punto',
+    type: 'circle',
+    source: 'punto',
+    paint: {
+      'circle-radius': 6,
+      'circle-color': COLORES.punto,
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 2,
+    },
+  });
+  const fuentePunto = mapa.getSource<GeoJSONSource>('punto')!;
+
+  // Clic en el mapa. Modo ubigeo: completa el input con el ubigeo de la unidad.
+  // Modo coordenadas: busca el punto clicado.
   for (const capa of [...NIVELES.map((n) => `${n}-relleno`), 'detalle-relleno']) {
     mapa.on('click', capa, (e) => {
+      if (modo !== 'ubigeo') return;
       const ubigeo = e.features?.[0]?.properties?.ubigeo;
       if (typeof ubigeo === 'string') {
         input.value = ubigeo;
         actualizar();
       }
     });
-    mapa.on('mouseenter', capa, () => (mapa.getCanvas().style.cursor = 'pointer'));
-    mapa.on('mouseleave', capa, () => (mapa.getCanvas().style.cursor = ''));
+    mapa.on('mouseenter', capa, () => {
+      if (modo === 'ubigeo') mapa.getCanvas().style.cursor = 'pointer';
+    });
+    mapa.on('mouseleave', capa, () => {
+      if (modo === 'ubigeo') mapa.getCanvas().style.cursor = '';
+    });
   }
+  mapa.on('click', (e) => {
+    if (modo !== 'coordenadas') return;
+    const punto = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+    inputCoordenadas.value = formatearPunto(punto);
+    void buscarCoordenadas({ encuadrar: false });
+  });
 
   let nivelVisible: Nivel = 'departamento';
   let limitesVisibles = true;
@@ -186,6 +227,9 @@ export async function iniciarMapa() {
   let transparencia = TRANSPARENCIA_INICIAL;
   let resolucion: Resolucion | null = null;
   let ultimaSolicitud = 0;
+  let modo: Modo = 'ubigeo';
+  let ultimaUbicacion = 0;
+  let esperaCoordenadas: ReturnType<typeof setTimeout> | undefined;
 
   /** Rellenos: solo el nivel activo. Bordes: solo el nivel activo y si el interruptor está encendido. */
   function aplicarVisibilidad() {
@@ -303,9 +347,9 @@ export async function iniciarMapa() {
     }
   }
 
-  function actualizar() {
-    const r = resolver(input.value, indice);
-    if (input.value !== r.consulta) input.value = r.consulta;
+  /** Resalta la consulta (coincidencias + vecinos) igual que la búsqueda por ubigeo. */
+  function resaltar(consulta: string, encuadrar = true): Resolucion {
+    const r = resolver(consulta, indice);
     resolucion = r;
 
     if (r.nivel !== nivelVisible) fuenteDetalle.setData(VACIO);
@@ -314,19 +358,159 @@ export async function iniciarMapa() {
     mapa.setPaintProperty('detalle-relleno', 'fill-color', colorRelleno(r));
     aplicarOpacidad();
     void resaltarConDetalle(r);
-    renderPanel(r);
 
     // Encuadra coincidencias + vecinos para dar contexto.
-    const caja = bboxDe([...r.coincidencias, ...r.vecinos], indice[r.nivel]);
-    mapa.fitBounds(caja ?? PERU, { padding: 48, maxZoom: 12, duration: 400 });
+    if (encuadrar) {
+      const caja = bboxDe([...r.coincidencias, ...r.vecinos], indice[r.nivel]);
+      mapa.fitBounds(caja ?? PERU, { padding: 48, maxZoom: 12, duration: 400 });
+    }
+    return r;
+  }
 
+  /** Deja en la URL solo el parámetro del modo activo: ?u=<ubigeo> o ?c=<lat>,<lon>. */
+  function guardarEnUrl(clave: 'u' | 'c', valor: string) {
     const params = new URLSearchParams(location.search);
-    if (r.consulta) params.set('u', r.consulta); else params.delete('u');
+    params.delete('u');
+    params.delete('c');
+    if (valor) params.set(clave, valor);
     history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
   }
 
+  function actualizar() {
+    const r = resaltar(input.value);
+    if (input.value !== r.consulta) input.value = r.consulta;
+    renderPanel(r);
+    guardarEnUrl('u', r.consulta);
+  }
+
+  /** Distrito que contiene al punto, probando la geometría completa solo de los candidatos por bbox. */
+  async function distritoEn(punto: Punto): Promise<string | null> {
+    const candidatos = candidatosPorBbox(punto, indice.distrito);
+    if (candidatos.length === 0) return null;
+    const grupos = await Promise.all(departamentosDe(candidatos).map((d) => cargarDetalle('distrito', d)));
+    const buscados = new Set(candidatos);
+    const rasgo = grupos.flat().find((f) => buscados.has(f.properties.ubigeo) && contienePunto(f.geometry, punto));
+    return rasgo?.properties.ubigeo ?? null;
+  }
+
+  function mostrarPunto(punto: Punto | null) {
+    fuentePunto.setData(
+      punto
+        ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [punto.lon, punto.lat] } }
+        : VACIO,
+    );
+  }
+
+  /** Panel de la búsqueda por coordenadas: el punto y la jerarquía del distrito que lo contiene. */
+  function renderUbicacion(punto: Punto, ubigeo: string, r: Resolucion, invertido: boolean) {
+    const d = indice.distrito[ubigeo];
+    const vecinos = `${r.vecinos.length} distrito${r.vecinos.length === 1 ? '' : 's'} vecino${r.vecinos.length === 1 ? '' : 's'}`;
+    estado.textContent =
+      `${formatearPunto(punto)} está en el distrito ${d.nombre} · ${vecinos}` +
+      (invertido ? ' (se corrigió el orden: primero latitud, luego longitud)' : '');
+
+    lista.replaceChildren();
+    const niveles: [string, string, string][] = [
+      ['Departamento', ubigeo.slice(0, 2), indice.departamento[ubigeo.slice(0, 2)]?.nombre ?? ''],
+      ['Provincia', ubigeo.slice(0, 4), indice.provincia[ubigeo.slice(0, 4)]?.nombre ?? ''],
+      ['Distrito', ubigeo, d.nombre],
+    ];
+    for (const [nivel, codigo, nombre] of niveles) {
+      const li = document.createElement('li');
+      const etiqueta = document.createElement('span');
+      etiqueta.className = 'nivel';
+      etiqueta.textContent = nivel;
+      const c = document.createElement('code');
+      c.textContent = codigo;
+      // textContent (no innerHTML): los nombres vienen de datos.
+      li.append(etiqueta, c, ` ${nombre}`);
+      lista.append(li);
+    }
+  }
+
+  /** Sin distrito resaltado: limpia el mapa y deja un mensaje (y el punto, si lo hay). */
+  function sinUbicacion(mensaje: string, punto: Punto | null) {
+    resaltar('', false);
+    lista.replaceChildren();
+    estado.textContent = mensaje;
+    mostrarPunto(punto);
+  }
+
+  async function buscarCoordenadas({ encuadrar = true } = {}) {
+    clearTimeout(esperaCoordenadas);
+    const solicitud = ++ultimaUbicacion;
+    const lectura = leerCoordenadas(inputCoordenadas.value);
+    guardarEnUrl('c', lectura.ok ? `${lectura.punto.lat},${lectura.punto.lon}` : '');
+
+    if (!lectura.ok) {
+      sinUbicacion(lectura.error || 'Escribe latitud y longitud, o haz clic en el mapa.', null);
+      return;
+    }
+    const { punto, invertido } = lectura;
+    mostrarPunto(punto);
+    estado.textContent = `Buscando el distrito de ${formatearPunto(punto)}…`;
+
+    let ubigeo: string | null;
+    try {
+      ubigeo = await distritoEn(punto);
+    } catch (err) {
+      console.error(err);
+      if (solicitud === ultimaUbicacion) sinUbicacion('No se pudo cargar la geometría de los distritos.', punto);
+      return;
+    }
+    if (solicitud !== ultimaUbicacion || modo !== 'coordenadas') return;
+
+    if (!ubigeo) {
+      sinUbicacion(`${formatearPunto(punto)} no cae en ningún distrito (¿mar o lago?).`, punto);
+      if (encuadrar) mapa.flyTo({ center: [punto.lon, punto.lat], zoom: Math.max(mapa.getZoom(), 7), duration: 400 });
+      return;
+    }
+    const r = resaltar(ubigeo, encuadrar);
+    renderUbicacion(punto, ubigeo, r, invertido);
+  }
+
+  function cambiarModo(nuevo: Modo) {
+    modo = nuevo;
+    for (const radio of radiosModo) radio.checked = radio.value === nuevo;
+    campoUbigeo.hidden = nuevo !== 'ubigeo';
+    campoCoordenadas.hidden = nuevo !== 'coordenadas';
+    mapa.getCanvas().style.cursor = nuevo === 'coordenadas' ? 'crosshair' : '';
+    if (nuevo === 'ubigeo') {
+      ultimaUbicacion++; // descarta búsquedas por coordenadas en curso
+      clearTimeout(esperaCoordenadas);
+      mostrarPunto(null);
+      actualizar();
+      input.focus();
+    } else {
+      void buscarCoordenadas();
+      inputCoordenadas.focus();
+    }
+  }
+
+  for (const radio of radiosModo) {
+    radio.addEventListener('change', () => radio.checked && cambiarModo(radio.value as Modo));
+  }
   input.addEventListener('input', actualizar);
-  input.value = new URLSearchParams(location.search).get('u') ?? '';
-  actualizar();
-  input.focus();
+  // Mientras se escribe, espera una pausa; Enter busca de inmediato.
+  inputCoordenadas.addEventListener('input', () => {
+    clearTimeout(esperaCoordenadas);
+    esperaCoordenadas = setTimeout(() => void buscarCoordenadas(), ESPERA_COORDENADAS_MS);
+  });
+  inputCoordenadas.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void buscarCoordenadas();
+    }
+  });
+
+  const params = new URLSearchParams(location.search);
+  const coordenadasIniciales = params.get('c');
+  if (coordenadasIniciales) {
+    inputCoordenadas.value = coordenadasIniciales.replace(',', ', ');
+    cambiarModo('coordenadas');
+  } else {
+    input.value = params.get('u') ?? '';
+    actualizar();
+    input.focus();
+  }
 }

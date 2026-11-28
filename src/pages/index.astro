@@ -11,20 +11,40 @@ import Base from '../layouts/Base.astro';
   <main class="app">
     <aside class="panel">
       <h1>Buscar en el mapa</h1>
-      <label for="ubigeo">Ubigeo (departamento · provincia · distrito)</label>
-      <input
-        id="ubigeo"
-        type="text"
-        inputmode="numeric"
-        autocomplete="off"
-        maxlength="6"
-        placeholder="150101"
-        aria-describedby="estado"
-      />
+      <fieldset class="modos">
+        <legend class="solo-lectores">Buscar por</legend>
+        <label><input type="radio" name="modo" value="ubigeo" checked /> Ubigeo</label>
+        <label><input type="radio" name="modo" value="coordenadas" /> Coordenadas</label>
+      </fieldset>
+      <div id="campo-ubigeo" class="campo-busqueda">
+        <label for="ubigeo">Ubigeo (departamento · provincia · distrito)</label>
+        <input
+          id="ubigeo"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="6"
+          placeholder="150101"
+          aria-describedby="estado"
+        />
+      </div>
+      <div id="campo-coordenadas" class="campo-busqueda" hidden>
+        <label for="coordenadas">Latitud, longitud (grados decimales)</label>
+        <input
+          id="coordenadas"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="-12.0464, -77.0428"
+          aria-describedby="estado ayuda-coordenadas"
+        />
+        <p id="ayuda-coordenadas" class="ayuda">También puedes hacer clic en el mapa.</p>
+      </div>
       <p id="estado" aria-live="polite">Cargando…</p>
       <ul id="resultados"></ul>
       <div class="leyenda" aria-hidden="true">
         <span style="--c: var(--color-principal)">Ubigeo ingresado</span>
+        <span class="leyenda-punto">Punto buscado</span>
         <span style="--c: var(--color-vecino)">Vecinos</span>
         <span style="--c: var(--color-resto)">Resto</span>
       </div>

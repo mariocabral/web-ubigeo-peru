@@ -82,9 +82,10 @@ data/geodir/geodir_ubigeo_inei.*  Fuente: shapefile distrital de GeoDir (INEI, 1
 data/raw/peru_distrital.geojson   Fuente anterior (juaneladio/peru-geojson, 1,826). Ya no se usa
 scripts/build-geo.mjs             Build de geometría → public/data/  (corre en predev/prebuild)
 src/lib/ubigeo.ts                 Lógica PURA (testeable): normalizarConsulta, nivelPara, resolver, bboxDe, departamentosDe
+src/lib/coordenadas.ts            Lógica PURA: leerCoordenadas, dentroDelPeru, candidatosPorBbox, contienePunto (búsqueda por coordenadas)
 src/lib/colores.ts                Paleta y opacidades(transparencia). Sincronizar colores con --color-* de global.css
 src/lib/estilos.ts                Lógica PURA: combinarEstilos (une las vistas del mapa base en un estilo)
-src/scripts/mapa.ts               MapLibre + DOM: capas por nivel, input, panel, clic, ?u= en la URL
+src/scripts/mapa.ts               MapLibre + DOM: capas por nivel, búsqueda por ubigeo y por coordenadas, panel, clic, ?u= / ?c= en la URL
 src/scripts/controles.ts          Controles de MapLibre: ControlInterruptor y ControlDeslizador
 src/layouts/Base.astro            <head> + barra de navegación (Mapa · ¿Qué es el ubigeo? · Tabla) común a todas
 src/pages/index.astro             /        Mapa (panel lateral + mapa)
@@ -97,7 +98,7 @@ src/lib/departamentos.ts          Los 25 códigos departamentales con nombre ofi
 src/styles/global.css
 public/_headers                   CSP y cabeceras de seguridad (formato Netlify / Cloudflare Pages)
 public/favicon.svg
-tests/                            vitest, 46 tests: ubigeo, colores, estilos, tabla
+tests/                            vitest, 69 tests: ubigeo, coordenadas, colores, estilos, tabla
 ```
 
 Comportamiento de `mapa.ts`:
@@ -117,7 +118,16 @@ Comportamiento de `mapa.ts`:
   - **Transparencia** (0–100 %, inicial 40 %): ajusta la opacidad de los rellenos del nivel activo
     y del detalle (`aplicarOpacidad()`). Los bordes no cambian. Con 0 % las coincidencias quedan opacas;
     los vecinos y el resto mantienen su proporción (pesos 1 / 0.85 / 0.25).
-- Clic en una unidad: pone su ubigeo en el input. La URL se mantiene en `?u=<ubigeo>` (`history.replaceState`).
+- El panel tiene dos modos de búsqueda (radios `name="modo"`): **Ubigeo** y **Coordenadas**.
+- Modo ubigeo: un clic en una unidad pone su ubigeo en el input. La URL se mantiene en `?u=<ubigeo>` (`history.replaceState`).
+- Modo coordenadas: se escribe `lat, lon` en grados decimales (también se aceptan `;`, espacios y letras
+  N/S/E/O/W). Busca tras una pausa de 450 ms o con Enter. Un clic en el mapa busca ese punto (cursor en cruz).
+  Si el orden viene invertido (longitud primero), se corrige y se avisa. El punto se dibuja en la capa `punto`
+  (círculo encima de todo). El distrito se encuentra así: se filtran los candidatos por bbox (`indice.json`) y
+  se prueba punto-en-polígono sobre la **geometría de detalle**, la misma caché de `cargarDetalle`. Después
+  se resalta igual que si se hubiera escrito ese ubigeo de 6 dígitos (coincidencia + vecinos). El panel muestra
+  departamento, provincia y distrito. Fuera del Perú, o en mar o lago, no se resalta nada y se avisa.
+  La URL queda en `?c=<lat>,<lon>`. Solo un parámetro a la vez: `u` o `c`.
 - Los nombres se insertan con `textContent` (nunca `innerHTML`).
 
 Páginas y navegación:
@@ -185,6 +195,8 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    vecinos). Hay que confirmar que es lo que se quiere.
 5. Posibles mejoras:
    - búsqueda por nombre en el mapa (la tabla ya busca por nombre),
+   - ~~búsqueda por coordenadas~~ (hecho). Falta, si se quiere: formato grados-minutos-segundos y botón
+     «mi ubicación» (requiere cambiar `Permissions-Policy: geolocation=()` en `public/_headers`),
    - tooltip al pasar el mouse,
    - accesibilidad del mapa (hoy la alternativa es la vista de tabla),
    - si el peso de los datos molesta: PMTiles/vector tiles o carga del nivel distrito bajo demanda,

@@ -6,6 +6,7 @@ export const COLORES = {
   neutro: '#e7e5e0',
   borde: '#4b5563',
   fondo: '#f7f7f5',
+  punto: '#1f2328',
 } as const;
 
 // Peso de la opacidad de cada categoría, relativo a la de las coincidencias. El resto pesa poco

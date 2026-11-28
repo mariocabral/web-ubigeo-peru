@@ -14,3 +14,17 @@ Contexto completo del proyecto (decisiones, arquitectura, problemas conocidos y 
 - Código y textos de UI en español.
 - Antes de dar algo por terminado: `pnpm test` y `pnpm build`.
 - Al cerrar una tarea relevante, actualizar la sección "Pendientes" de `Proyect.md`.
+
+## Agent skills
+
+### Issue tracker
+
+Los issues viven como markdown local en `.scratch/<feature>/`. Ver `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Las cinco etiquetas por defecto (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix), como línea `Status:` en cada issue. Ver `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` y `docs/adr/` en la raíz. Ver `docs/agents/domain.md`.
