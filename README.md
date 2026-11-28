@@ -14,6 +14,8 @@ Web interactiva que muestra los ubigeos del Perú en un mapa. Mientras escribes 
 
 También se puede hacer clic en una unidad para cargar su ubigeo, y compartir una vista con `?u=150101`.
 
+Sobre el mapa hay controles para mostrar u ocultar los **límites**, alternar el mapa base entre la vista clara y la **vista detallada**, y ajustar la **transparencia** de los colores.
+
 ## Stack
 
 - **Astro** en modo `static`: no hay runtime de servidor (sin SSR, endpoints ni actions). El resultado es HTML/JS/JSON que se sirve desde cualquier CDN.
@@ -40,11 +42,13 @@ data/geodir/geodir_ubigeo_inei.*  Fuente: shapefile distrital de GeoDir (ubigeo,
 data/raw/peru_distrital.geojson   Fuente anterior (ya no se usa)
 scripts/build-geo.mjs             Build de geometría → public/data/ (gitignored)
 src/lib/ubigeo.ts                 Lógica pura: nivel, coincidencias por prefijo, vecinos, bbox
-src/lib/colores.ts                Paleta (sincronizar con src/styles/global.css)
+src/lib/colores.ts                Paleta y opacidades según la transparencia (sincronizar con src/styles/global.css)
+src/lib/estilos.ts                Une las vistas del mapa base (claro/detallado) en un solo estilo
 src/scripts/mapa.ts               MapLibre + DOM
+src/scripts/controles.ts          Controles del mapa: interruptores Límites y Vista detallada, barra de Transparencia
 src/pages/index.astro             Página
 public/_headers                   CSP y cabeceras de seguridad (Netlify / Cloudflare Pages)
-tests/ubigeo.test.ts
+tests/                            ubigeo, colores y estilos (vitest)
 ```
 
 ### Datos generados (`public/data/`)

@@ -42,3 +42,32 @@ html, body { margin: 0; height: 100%; }
   .panel { border-right: 0; border-bottom: 1px solid #e5e7eb; padding: 1rem; }
   .leyenda { display: none; }
 }
+
+/* Controles sobre el mapa (controles de MapLibre, ver src/scripts/controles.ts). */
+.control-mapa label {
+  display: flex; padding: 0.35rem 0.6rem;
+  font-size: 0.8rem; color: var(--color-texto); cursor: pointer; user-select: none;
+}
+
+/* Interruptor (checkbox con role="switch"). */
+.control-mapa .interruptor { align-items: center; gap: 0.45rem; }
+.control-mapa .interruptor input {
+  appearance: none; margin: 0; position: relative; flex: none; cursor: pointer;
+  width: 1.9rem; height: 1.1rem; border-radius: 999px; background: #c4c7cc;
+  transition: background 0.15s;
+}
+.control-mapa .interruptor input::before {
+  content: ''; position: absolute; top: 0.15rem; left: 0.15rem;
+  width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.15s;
+}
+.control-mapa .interruptor input:checked { background: var(--color-principal); }
+.control-mapa .interruptor input:checked::before { transform: translateX(0.8rem); }
+
+/* Barra deslizante. */
+.control-mapa .deslizador { flex-direction: column; gap: 0.25rem; width: 9.5rem; cursor: default; }
+.control-mapa .deslizador-fila { display: flex; justify-content: space-between; }
+.control-mapa .deslizador output { font-variant-numeric: tabular-nums; color: var(--color-suave); }
+.control-mapa .deslizador input { width: 100%; margin: 0; accent-color: var(--color-principal); cursor: pointer; }
+
+.control-mapa input:focus-visible { outline: 2px solid var(--color-principal); outline-offset: 2px; }

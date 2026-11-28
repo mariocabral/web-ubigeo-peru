@@ -36,14 +36,20 @@ Alternativas evaluadas: Leaflet, MapLibre GL, OpenLayers, D3/SVG, deck.gl.
 - Tiene licencia BSD-3, a diferencia de Mapbox GL, que es propietario y requiere token.
 - Leaflet está en modo mantenimiento. A esta escala (~1,800 polígonos) el rendimiento no
   decide la elección.
-- **Mapa base: OpenFreeMap** (estilo `positron`, tiles vectoriales de OpenStreetMap, sin API key
-  ni límites). Opciones descartadas: Google Maps (API key, facturación y términos que restringen
+- **Mapa base: OpenFreeMap** (tiles vectoriales de OpenStreetMap, sin API key ni límites), con
+  dos vistas: `positron` (claro, por defecto) y `liberty` (detallado, con más color). Opciones descartadas: Google Maps (API key, facturación y términos que restringen
   mezclarlo con capas propias en otro renderer), `tile.openstreetmap.org` (raster, su política de
   uso no admite apps en producción), MapTiler/Stadia/Carto (key expuesta en el frontend y cuotas).
-  Riesgo: es un tercero sin SLA. La URL está en la constante `ESTILO_BASE` de `mapa.ts`, así que
+  Riesgo: es un tercero sin SLA. Las URLs están en `ESTILOS_BASE` de `mapa.ts`, así que
   se puede migrar a PMTiles propio (Protomaps) sin tocar el resto.
-  Las capas propias se insertan debajo de la primera capa `symbol` (etiquetas) y el relleno es
-  semitransparente (`OPACIDADES` en `colores.ts`). La atribución © OpenStreetMap es obligatoria.
+  **Cambio de vista sin `setStyle`:** `setStyle` recrea el estilo, borra las capas propias y falla
+  si se tocan capas mientras carga. Como ambos estilos comparten fuentes, glyphs y sprite,
+  `combinarEstilos()` (`src/lib/estilos.ts`) los une en uno solo con ids prefijados
+  (`claro/…`, `detallado/…`): primero toda la geometría y después todas las etiquetas. Cambiar de
+  vista es solo `setLayoutProperty('visibility')`, y los tiles se descargan una sola vez. Si se
+  agrega una vista que no comparta fuentes o sprite, `combinarEstilos` falla a propósito.
+  Las capas propias se insertan debajo de la primera capa `symbol` (etiquetas). El relleno es
+  semitransparente: `opacidades(transparencia)` en `colores.ts`. La atribución © OpenStreetMap es obligatoria.
 
 ### Datos: preprocesados en build
 `scripts/build-geo.mjs` (mapshaper + topojson-client):
@@ -76,13 +82,15 @@ data/geodir/geodir_ubigeo_inei.*  Fuente: shapefile distrital de GeoDir (INEI, 1
 data/raw/peru_distrital.geojson   Fuente anterior (juaneladio/peru-geojson, 1,826). Ya no se usa
 scripts/build-geo.mjs             Build de geometría → public/data/  (corre en predev/prebuild)
 src/lib/ubigeo.ts                 Lógica PURA (testeable): normalizarConsulta, nivelPara, resolver, bboxDe, departamentosDe
-src/lib/colores.ts                Paleta. Sincronizar a mano con las variables --color-* de global.css
+src/lib/colores.ts                Paleta y opacidades(transparencia). Sincronizar colores con --color-* de global.css
+src/lib/estilos.ts                Lógica PURA: combinarEstilos (une las vistas del mapa base en un estilo)
 src/scripts/mapa.ts               MapLibre + DOM: capas por nivel, input, panel, clic, ?u= en la URL
+src/scripts/controles.ts          Controles de MapLibre: ControlInterruptor y ControlDeslizador
 src/pages/index.astro             Única página (panel lateral + mapa)
 src/styles/global.css
 public/_headers                   CSP y cabeceras de seguridad (formato Netlify / Cloudflare Pages)
 public/favicon.svg
-tests/ubigeo.test.ts              vitest, 16 tests sobre src/lib/ubigeo.ts
+tests/                            vitest, 28 tests: ubigeo.test.ts, colores.test.ts, estilos.test.ts
 ```
 
 Comportamiento de `mapa.ts`:
@@ -95,6 +103,13 @@ Comportamiento de `mapa.ts`:
 - `fill-color`: `['case', ['in', ubigeo, coincidencias], principal, ['in', ubigeo, vecinos], vecino, resto]`.
   Con el input vacío todo se pinta con el color neutro.
 - `fitBounds` al bbox de coincidencias + vecinos (padding 48, maxZoom 12). Sin coincidencias, a todo el Perú.
+- Controles arriba a la derecha (`src/scripts/controles.ts`). Ninguno se guarda en la URL:
+  - **Límites** (encendido): enciende o apaga `*-borde` y `detalle-borde`. La visibilidad de esas
+    capas pasa por `aplicarVisibilidad()`, que combina el nivel activo con el interruptor.
+  - **Vista detallada** (apagado): alterna el mapa base entre `claro` y `detallado` (`mostrarVista()`).
+  - **Transparencia** (0–100 %, inicial 40 %): ajusta la opacidad de los rellenos del nivel activo
+    y del detalle (`aplicarOpacidad()`). Los bordes no cambian. Con 0 % las coincidencias quedan opacas;
+    los vecinos y el resto mantienen su proporción (pesos 1 / 0.85 / 0.25).
 - Clic en una unidad: pone su ubigeo en el input. La URL se mantiene en `?u=<ubigeo>` (`history.replaceState`).
 - Los nombres se insertan con `textContent` (nunca `innerHTML`).
 

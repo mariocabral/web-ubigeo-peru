@@ -5,12 +5,15 @@ import {
   type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
+  type StyleSpecification,
 } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 // MapLibre 6 resuelve su worker relativo al módulo, lo que se rompe al empaquetar con Vite.
 // Se emite el worker como asset propio (mismo origen, compatible con la CSP) y se registra explícitamente.
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { COLORES, OPACIDADES } from '../lib/colores';
+import { COLORES, opacidades, TRANSPARENCIA_INICIAL, type Opacidades } from '../lib/colores';
+import { combinarEstilos } from '../lib/estilos';
+import { ControlDeslizador, ControlInterruptor } from './controles';
 import {
   bboxDe,
   departamentosDe,
@@ -33,9 +36,27 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const url = (archivo: string) => `${base}data/${archivo}`;
 
 // Mapa base: tiles vectoriales de OpenStreetMap servidos por OpenFreeMap (sin API key).
-// Estilo claro y de bajo contraste para que resalten los colores propios.
+// Dos vistas que comparten fuentes, glyphs y sprite, combinadas en un solo estilo (src/lib/estilos.ts):
+//   claro: positron, de bajo contraste, para que resalten los colores propios (por defecto);
+//   detallado: liberty, con vegetación, agua, relieve y calles en color.
 // Si cambia el proveedor (p. ej. PMTiles propio), actualizar también connect-src en public/_headers.
-const ESTILO_BASE = 'https://tiles.openfreemap.org/styles/positron';
+const ESTILOS_BASE = {
+  claro: 'https://tiles.openfreemap.org/styles/positron',
+  detallado: 'https://tiles.openfreemap.org/styles/liberty',
+} as const;
+type Vista = keyof typeof ESTILOS_BASE;
+const VISTA_INICIAL: Vista = 'claro';
+
+async function cargarEstilos(): Promise<Record<Vista, StyleSpecification>> {
+  const entradas = await Promise.all(
+    (Object.entries(ESTILOS_BASE) as [Vista, string][]).map(async ([vista, direccion]) => {
+      const r = await fetch(direccion);
+      if (!r.ok) throw new Error(`No se pudo cargar el estilo ${vista} (${r.status})`);
+      return [vista, (await r.json()) as StyleSpecification] as const;
+    }),
+  );
+  return Object.fromEntries(entradas) as Record<Vista, StyleSpecification>;
+}
 
 function colorRelleno(r: Resolucion | null): ExpressionSpecification | string {
   if (!r || !r.consulta) return COLORES.neutro;
@@ -47,13 +68,13 @@ function colorRelleno(r: Resolucion | null): ExpressionSpecification | string {
   ];
 }
 
-function opacidadRelleno(r: Resolucion | null): ExpressionSpecification | number {
-  if (!r || !r.consulta) return OPACIDADES.neutro;
+function opacidadRelleno(r: Resolucion | null, o: Opacidades): ExpressionSpecification | number {
+  if (!r || !r.consulta) return o.neutro;
   return [
     'case',
-    ['in', ['get', 'ubigeo'], ['literal', r.coincidencias]], OPACIDADES.principal,
-    ['in', ['get', 'ubigeo'], ['literal', r.vecinos]], OPACIDADES.vecino,
-    OPACIDADES.resto,
+    ['in', ['get', 'ubigeo'], ['literal', r.coincidencias]], o.principal,
+    ['in', ['get', 'ubigeo'], ['literal', r.vecinos]], o.vecino,
+    o.resto,
   ];
 }
 
@@ -87,11 +108,15 @@ export async function iniciarMapa() {
   const estado = document.querySelector<HTMLElement>('#estado')!;
   const lista = document.querySelector<HTMLUListElement>('#resultados')!;
 
-  const indice: Indice = await fetch(url('indice.json')).then((r) => r.json());
+  const [indice, estilos] = await Promise.all([
+    fetch(url('indice.json')).then((r) => r.json() as Promise<Indice>),
+    cargarEstilos(),
+  ]);
+  const { estilo, capas: capasPorVista } = combinarEstilos(estilos, VISTA_INICIAL);
 
   const mapa = new MapaGL({
     container: 'mapa',
-    style: ESTILO_BASE,
+    style: estilo,
     bounds: PERU,
     fitBoundsOptions: { padding: 24 },
     // Atribución obligatoria (© OpenStreetMap / OpenMapTiles): la aportan las fuentes del estilo.
@@ -111,7 +136,7 @@ export async function iniciarMapa() {
       type: 'fill',
       source: nivel,
       layout: { visibility: nivel === 'departamento' ? 'visible' : 'none' },
-      paint: { 'fill-color': COLORES.neutro, 'fill-opacity': OPACIDADES.neutro },
+      paint: { 'fill-color': COLORES.neutro, 'fill-opacity': opacidades(TRANSPARENCIA_INICIAL).neutro },
     }, primeraEtiqueta);
     mapa.addLayer({
       id: `${nivel}-borde`,
@@ -124,7 +149,6 @@ export async function iniciarMapa() {
         'line-width': nivel === 'distrito' ? 0.4 : 0.8,
       },
     }, primeraEtiqueta);
-
   }
 
   // Unidades resaltadas (coincidencias + vecinos) con su geometría completa, encima de la base.
@@ -133,7 +157,7 @@ export async function iniciarMapa() {
     id: 'detalle-relleno',
     type: 'fill',
     source: 'detalle',
-    paint: { 'fill-color': COLORES.neutro, 'fill-opacity': OPACIDADES.neutro },
+    paint: { 'fill-color': COLORES.neutro, 'fill-opacity': opacidades(TRANSPARENCIA_INICIAL).neutro },
   }, primeraEtiqueta);
   mapa.addLayer({
     id: 'detalle-borde',
@@ -157,12 +181,63 @@ export async function iniciarMapa() {
   }
 
   let nivelVisible: Nivel = 'departamento';
+  let limitesVisibles = true;
+  let vista: Vista = VISTA_INICIAL;
+  let transparencia = TRANSPARENCIA_INICIAL;
+  let resolucion: Resolucion | null = null;
   let ultimaSolicitud = 0;
+
+  /** Rellenos: solo el nivel activo. Bordes: solo el nivel activo y si el interruptor está encendido. */
+  function aplicarVisibilidad() {
+    const visible = (si: boolean) => (si ? 'visible' : 'none');
+    for (const nivel of NIVELES) {
+      const activo = nivel === nivelVisible;
+      mapa.setLayoutProperty(`${nivel}-relleno`, 'visibility', visible(activo));
+      mapa.setLayoutProperty(`${nivel}-borde`, 'visibility', visible(activo && limitesVisibles));
+    }
+    mapa.setLayoutProperty('detalle-borde', 'visibility', visible(limitesVisibles));
+  }
+
+  /** Cambia el mapa base mostrando las capas de una vista y ocultando las de las demás. */
+  function mostrarVista(nueva: Vista) {
+    if (nueva === vista) return;
+    for (const id of capasPorVista[vista]) mapa.setLayoutProperty(id, 'visibility', 'none');
+    for (const id of capasPorVista[nueva]) mapa.setLayoutProperty(id, 'visibility', 'visible');
+    vista = nueva;
+  }
+
+  /** Opacidad de los rellenos del nivel activo y del detalle según la resolución y la transparencia. */
+  function aplicarOpacidad() {
+    const o = opacidadRelleno(resolucion, opacidades(transparencia));
+    mapa.setPaintProperty(`${nivelVisible}-relleno`, 'fill-opacity', o);
+    mapa.setPaintProperty('detalle-relleno', 'fill-opacity', o);
+  }
+
+  mapa.addControl(
+    new ControlInterruptor('Límites', (encendido) => {
+      limitesVisibles = encendido;
+      aplicarVisibilidad();
+    }, limitesVisibles),
+    'top-right',
+  );
+  mapa.addControl(
+    new ControlInterruptor('Vista detallada', (encendido) => {
+      mostrarVista(encendido ? 'detallado' : 'claro');
+    }, vista === 'detallado'),
+    'top-right',
+  );
+  mapa.addControl(
+    new ControlDeslizador('Transparencia', (fraccion) => {
+      transparencia = fraccion;
+      aplicarOpacidad();
+    }, transparencia),
+    'top-right',
+  );
 
   /** Aplica a la capa base: colores de la resolución y, opcionalmente, qué unidades ocultar. */
   function pintarBase(r: Resolucion, ocultar: FilterSpecification | null) {
     mapa.setPaintProperty(`${r.nivel}-relleno`, 'fill-color', colorRelleno(r));
-    mapa.setPaintProperty(`${r.nivel}-relleno`, 'fill-opacity', opacidadRelleno(r));
+    mapa.setPaintProperty(`${r.nivel}-relleno`, 'fill-opacity', opacidadRelleno(r, opacidades(transparencia)));
     mapa.setFilter(`${r.nivel}-relleno`, ocultar);
     mapa.setFilter(`${r.nivel}-borde`, ocultar);
   }
@@ -194,11 +269,8 @@ export async function iniciarMapa() {
 
   function mostrarNivel(nivel: Nivel) {
     if (nivel === nivelVisible) return;
-    for (const capa of ['relleno', 'borde']) {
-      mapa.setLayoutProperty(`${nivelVisible}-${capa}`, 'visibility', 'none');
-      mapa.setLayoutProperty(`${nivel}-${capa}`, 'visibility', 'visible');
-    }
     nivelVisible = nivel;
+    aplicarVisibilidad();
   }
 
   function renderPanel(r: Resolucion) {
@@ -234,12 +306,13 @@ export async function iniciarMapa() {
   function actualizar() {
     const r = resolver(input.value, indice);
     if (input.value !== r.consulta) input.value = r.consulta;
+    resolucion = r;
 
     if (r.nivel !== nivelVisible) fuenteDetalle.setData(VACIO);
     mostrarNivel(r.nivel);
     pintarBase(r, null);
     mapa.setPaintProperty('detalle-relleno', 'fill-color', colorRelleno(r));
-    mapa.setPaintProperty('detalle-relleno', 'fill-opacity', opacidadRelleno(r));
+    aplicarOpacidad();
     void resaltarConDetalle(r);
     renderPanel(r);
 
