@@ -1,0 +1,48 @@
+---
+import 'maplibre-gl/dist/maplibre-gl.css';
+import '../styles/global.css';
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Mapa interactivo de ubigeos del Perú" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Ubigeos del Perú</title>
+  </head>
+  <body>
+    <main class="app">
+      <aside class="panel">
+        <h1>Ubigeos del Perú</h1>
+        <label for="ubigeo">Ubigeo (departamento · provincia · distrito)</label>
+        <input
+          id="ubigeo"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="6"
+          placeholder="150101"
+          aria-describedby="estado"
+        />
+        <p id="estado" aria-live="polite">Cargando…</p>
+        <ul id="resultados"></ul>
+        <div class="leyenda" aria-hidden="true">
+          <span style="--c: var(--color-principal)">Ubigeo ingresado</span>
+          <span style="--c: var(--color-vecino)">Vecinos</span>
+          <span style="--c: var(--color-resto)">Resto</span>
+        </div>
+      </aside>
+      <div id="mapa" role="region" aria-label="Mapa del Perú"></div>
+    </main>
+
+    <script>
+      import { iniciarMapa } from '../scripts/mapa';
+      iniciarMapa().catch((err) => {
+        console.error(err);
+        const estado = document.querySelector('#estado');
+        if (estado) estado.textContent = 'No se pudo cargar el mapa.';
+      });
+    </script>
+  </body>
+</html>

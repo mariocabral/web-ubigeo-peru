@@ -1,0 +1,25 @@
+{
+  "name": "peru-web-ubigeo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "geo": "node scripts/build-geo.mjs",
+    "predev": "npm run geo",
+    "dev": "astro dev",
+    "prebuild": "npm run geo",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "astro": "^7.4.13",
+    "maplibre-gl": "^6.20.0"
+  },
+  "devDependencies": {
+    "mapshaper": "^0.8.14",
+    "topojson-client": "^3.1.0",
+    "vitest": "^3.2.0"
+  }
+}
