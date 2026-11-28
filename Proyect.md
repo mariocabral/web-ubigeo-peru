@@ -40,7 +40,7 @@ El ubigeo es jerárquico: 2 dígitos = departamento, 4 = provincia, 6 = distrito
 - Caché en `_headers`: `/_astro/*` inmutable (hash en el nombre). `/data/*` con `max-age=3600`, porque los
   archivos de `build-geo.mjs` no llevan hash. Si se les agrega hash, se puede subir.
 - Deploy: `.github/workflows/ci.yml` (job `deploy` solo en `main`, con los secretos `CLOUDFLARE_API_TOKEN` y
-  `CLOUDFLARE_ACCOUNT_ID`) o a mano con `pnpm deploy`. Local con cabeceras reales: `pnpm cf:dev`.
+  `CLOUDFLARE_ACCOUNT_ID`) o a mano con `pnpm cf:deploy` (no `pnpm deploy`: es un comando propio de pnpm). Guía paso a paso: `docs/despliegue-cloudflare.md`. Local con cabeceras reales: `pnpm cf:dev`.
 
 ### Librería de mapas: MapLibre GL JS (no Leaflet)
 Alternativas evaluadas: Leaflet, MapLibre GL, OpenLayers, D3/SVG, deck.gl.
@@ -168,7 +168,7 @@ pnpm preview
 pnpm test         # vitest run
 pnpm geo          # solo regenerar public/data
 pnpm cf:dev       # build + wrangler dev (http://localhost:8787, con las cabeceras de _headers)
-pnpm deploy       # build + wrangler deploy a Cloudflare
+pnpm cf:deploy    # build + wrangler deploy a Cloudflare (no usar `pnpm deploy`)
 ```
 
 Versiones: Node ≥ 22 (`.nvmrc`), astro ^7.4.13, maplibre-gl ^6.20.0, mapshaper ^0.8.14,

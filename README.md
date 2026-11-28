@@ -72,13 +72,15 @@ tests/                            ubigeo, coordenadas, colores, estilos y tabla 
 
 ## Despliegue (Cloudflare Workers)
 
+Guía paso a paso (cuenta, token, secretos, dominio y verificación): [`docs/despliegue-cloudflare.md`](docs/despliegue-cloudflare.md).
+
 El sitio se publica como un Worker **solo de assets** (`wrangler.jsonc`, sin `main`). Cloudflare sirve
 `dist/` desde su CDN y no corre código de servidor propio. Las cabeceras (CSP, HSTS, caché) salen de
 `public/_headers`.
 
 ```bash
 pnpm cf:dev       # build + wrangler dev: sirve dist/ con las cabeceras reales en http://localhost:8787
-pnpm deploy       # build + wrangler deploy (requiere `pnpm wrangler login` o CLOUDFLARE_API_TOKEN)
+pnpm cf:deploy    # build + wrangler deploy (requiere `pnpm wrangler login` o CLOUDFLARE_API_TOKEN)
 ```
 
 **Automático:** `.github/workflows/ci.yml` corre tests y build en cada PR y push. En `main`, además,

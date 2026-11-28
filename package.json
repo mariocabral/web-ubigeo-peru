@@ -23,7 +23,7 @@
     "preview": "astro preview",
     "test": "vitest run",
     "cf:dev": "pnpm build && wrangler dev",
-    "deploy": "pnpm build && wrangler deploy"
+    "cf:deploy": "pnpm build && wrangler deploy"
   },
   "dependencies": {
     "astro": "^7.4.13",
