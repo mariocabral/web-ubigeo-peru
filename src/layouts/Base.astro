@@ -1,0 +1,71 @@
+---
+// Esqueleto común de todas las páginas: <head>, barra de navegación y contenido.
+import '../styles/global.css';
+
+export type Seccion = 'mapa' | 'ubigeo' | 'tabla';
+
+interface Props {
+  titulo: string;
+  descripcion: string;
+  seccion: Seccion;
+  /** Clase del <body>; la página del mapa ocupa toda la pantalla. */
+  claseCuerpo?: string;
+}
+
+const { titulo, descripcion, seccion, claseCuerpo } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+const enlaces: { id: Seccion; href: string; texto: string }[] = [
+  { id: 'mapa', href: base, texto: 'Mapa' },
+  { id: 'tabla', href: `${base}tabla/`, texto: 'Tabla' },
+  { id: 'ubigeo', href: `${base}ubigeo/`, texto: '¿Qué es el ubigeo?' },
+];
+// En el mapa la búsqueda es el input del panel; en las demás páginas la barra lleva al mapa.
+const conBusqueda = seccion !== 'mapa';
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={descripcion} />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>{seccion === 'mapa' ? titulo : `${titulo} · Ubigeos del Perú`}</title>
+  </head>
+  <body class={claseCuerpo}>
+    <header class="barra">
+      <a class="barra-marca" href={base}>Ubigeos del Perú</a>
+      <nav aria-label="Secciones">
+        <ul>
+          {enlaces.map((e) => (
+            <li>
+              <a href={e.href} aria-current={e.id === seccion ? 'page' : undefined}>{e.texto}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {conBusqueda && (
+        <form id="busqueda-barra" class="barra-busqueda" role="search" data-base={base}>
+          <label for="busqueda-ubigeo" class="solo-lectores">Buscar un ubigeo en el mapa</label>
+          <input
+            id="busqueda-ubigeo"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="6"
+            placeholder="Ubigeo, ej. 150101"
+          />
+          <button type="submit">Ver en el mapa</button>
+        </form>
+      )}
+    </header>
+    <slot />
+
+    {conBusqueda && (
+      <script>
+        import { iniciarBusquedaBarra } from '../scripts/barra';
+        iniciarBusquedaBarra();
+      </script>
+    )}
+  </body>
+</html>

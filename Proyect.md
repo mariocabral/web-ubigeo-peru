@@ -86,11 +86,18 @@ src/lib/colores.ts                Paleta y opacidades(transparencia). Sincroniza
 src/lib/estilos.ts                Lógica PURA: combinarEstilos (une las vistas del mapa base en un estilo)
 src/scripts/mapa.ts               MapLibre + DOM: capas por nivel, input, panel, clic, ?u= en la URL
 src/scripts/controles.ts          Controles de MapLibre: ControlInterruptor y ControlDeslizador
-src/pages/index.astro             Única página (panel lateral + mapa)
+src/layouts/Base.astro            <head> + barra de navegación (Mapa · ¿Qué es el ubigeo? · Tabla) común a todas
+src/pages/index.astro             /        Mapa (panel lateral + mapa)
+src/pages/ubigeo.astro            /ubigeo/ Explicación del ubigeo (estática; cifras y ejemplos de tabla.json en build)
+src/pages/tabla.astro             /tabla/  Tabla de distritos con filtros
+src/scripts/tabla.ts              DOM de la tabla (filtros, orden por columna, paginación de 50, ?q=&dep=&prov=)
+src/scripts/barra.ts              Búsqueda de la barra (en /ubigeo/ y /tabla/): navega a /?u=<ubigeo>
+src/lib/tabla.ts                  Lógica PURA de la tabla: filtrarFilas, ordenarFilas, paginar, opciones, filtros↔URL
+src/lib/departamentos.ts          Los 25 códigos departamentales con nombre oficial (con tildes)
 src/styles/global.css
 public/_headers                   CSP y cabeceras de seguridad (formato Netlify / Cloudflare Pages)
 public/favicon.svg
-tests/                            vitest, 28 tests: ubigeo.test.ts, colores.test.ts, estilos.test.ts
+tests/                            vitest, 46 tests: ubigeo, colores, estilos, tabla
 ```
 
 Comportamiento de `mapa.ts`:
@@ -112,6 +119,17 @@ Comportamiento de `mapa.ts`:
     los vecinos y el resto mantienen su proporción (pesos 1 / 0.85 / 0.25).
 - Clic en una unidad: pone su ubigeo en el input. La URL se mantiene en `?u=<ubigeo>` (`history.replaceState`).
 - Los nombres se insertan con `textContent` (nunca `innerHTML`).
+
+Páginas y navegación:
+- `Base.astro` pone la barra en todas las páginas. En `/ubigeo/` y `/tabla/` la barra tiene una
+  búsqueda que lleva a `/?u=<ubigeo>`. En el mapa no, porque ahí la búsqueda es el panel.
+- Los formularios **nunca se envían** (la CSP tiene `form-action 'none'`): todo es JS con `preventDefault`.
+- `astro.config.mjs` fija `vite.build.assetsInlineLimit: 0`. Si no, Astro puede incrustar scripts
+  chicos en el HTML, y la CSP (`script-src 'self'`, sin `'unsafe-inline'`) los bloquea.
+- `/ubigeo/` lee `public/data/tabla.json` en build: depende de que `pnpm geo` haya corrido antes
+  (lo garantizan `predev` y `prebuild`). Su texto está adaptado de Wikipedia (CC BY-SA 4.0) y lleva la atribución al pie.
+- La tabla muestra los departamentos con tilde (`src/lib/departamentos.ts`); provincias y distritos
+  van como vienen de GeoDir.
 
 ## Comandos
 
@@ -159,20 +177,27 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    confirmar contra el listado vigente del INEI si faltan distritos creados después y, si se
    quiere, agregar las tildes a los nombres. Decidir si se borra `data/raw/`.
 2. **INEI vs RENIEC:** GeoDir usa la codificación INEI. Si hace falta la de RENIEC, mantener una
-   tabla de equivalencias. GeoDir también trae `poblacion` y `superficie`, que hoy no se usan.
+   tabla de equivalencias. `poblacion` y `superficie` de GeoDir se muestran en la tabla (año de
+   referencia desconocido: confirmarlo).
 3. ~~`git init` y primer commit.~~ Hecho. Gestor de paquetes: pnpm (`packageManager` en `package.json`).
 4. Decidir qué cuenta como "vecino" en consultas parciales. Hoy se usan las unidades del mismo
    nivel (escribir `15` resalta departamentos vecinos; con un prefijo de distrito, los distritos
    vecinos). Hay que confirmar que es lo que se quiere.
 5. Posibles mejoras:
-   - búsqueda por nombre además de por código (autocompletado),
+   - búsqueda por nombre en el mapa (la tabla ya busca por nombre),
    - tooltip al pasar el mouse,
-   - accesibilidad del mapa (tabla alternativa de resultados),
+   - accesibilidad del mapa (hoy la alternativa es la vista de tabla),
    - si el peso de los datos molesta: PMTiles/vector tiles o carga del nivel distrito bajo demanda,
    - CI (tests + build), deploy estático (Cloudflare Pages / Netlify / GCS + CDN),
    - mapa base propio: extraer un `.pmtiles` del Perú (Protomaps) y servirlo desde un bucket/CDN
      propio, con fuentes y sprites propios, para no depender de OpenFreeMap (CSP de vuelta a `'self'`).
-6. Si llega a necesitarse un backend: API Spring Boot separada y el frontend sigue estático
+6. **Datos del MEF para la tabla (pendiente):** se pidió usar el
+   [Anexo 02 «detalle de municipalidades por turno»](https://www.mef.gob.pe/contenidos/presu_publ/migl/Anexo_02_detalle_municipalidades_por_turno.pdf).
+   El sitio del MEF tiene protección anti-bots (Incapsula) y no se puede descargar de forma
+   automática. Hay que bajarlo a mano a `data/mef/`, convertirlo en build a JSON y cruzarlo con
+   `tabla.json` por ubigeo (columnas y filtros nuevos, p. ej. turno o tipo de municipalidad).
+   Mientras tanto, la tabla usa GeoDir.
+7. Si llega a necesitarse un backend: API Spring Boot separada y el frontend sigue estático
    (actualizar `connect-src` en la CSP).
 
 ## Convenciones

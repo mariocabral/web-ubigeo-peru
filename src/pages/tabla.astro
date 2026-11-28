@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  titulo="Tabla de ubigeos"
+  descripcion="Tabla de ubigeos distritales del Perú con filtros por nombre, código, departamento y provincia"
+  seccion="tabla"
+>
+  <main class="contenido contenido-ancho">
+    <h1>Tabla de ubigeos</h1>
+
+    <form id="filtros" class="filtros" aria-controls="tabla-ubigeos">
+      <div class="campo campo-texto">
+        <label for="filtro-texto">Buscar</label>
+        <input id="filtro-texto" type="search" autocomplete="off" placeholder="Nombre o código, ej. «san juan» o 1501" />
+      </div>
+      <div class="campo">
+        <label for="filtro-departamento">Departamento</label>
+        <select id="filtro-departamento"><option value="">Todos</option></select>
+      </div>
+      <div class="campo">
+        <label for="filtro-provincia">Provincia</label>
+        <select id="filtro-provincia"><option value="">Todas</option></select>
+      </div>
+      <button id="filtro-limpiar" type="button" class="boton-secundario">Limpiar</button>
+    </form>
+
+    <p id="resumen" class="resumen" aria-live="polite">Cargando…</p>
+
+    <div class="tabla-contenedor">
+      <table id="tabla-ubigeos" class="tabla">
+        <thead>
+          <tr>
+            <th scope="col" data-columna="ubigeo"><button type="button">Ubigeo</button></th>
+            <th scope="col" data-columna="departamento"><button type="button">Departamento</button></th>
+            <th scope="col" data-columna="provincia"><button type="button">Provincia</button></th>
+            <th scope="col" data-columna="distrito"><button type="button">Distrito</button></th>
+            <th scope="col" data-columna="poblacion" class="numero"><button type="button">Población</button></th>
+            <th scope="col" data-columna="superficie" class="numero"><button type="button">Superficie (km²)</button></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <nav class="paginacion" aria-label="Paginación de la tabla">
+      <button id="pagina-anterior" type="button" class="boton-secundario">← Anterior</button>
+      <span id="pagina-actual"></span>
+      <button id="pagina-siguiente" type="button" class="boton-secundario">Siguiente →</button>
+    </nav>
+
+    <p class="fuente">
+      Fuente: shapefile distrital de GeoDir (codificación INEI). La población y la superficie vienen de
+      esa misma fuente. Haz clic en un ubigeo para verlo en el mapa.
+    </p>
+  </main>
+
+  <script>
+    import { iniciarTabla } from '../scripts/tabla';
+    iniciarTabla().catch((err) => {
+      console.error(err);
+      const resumen = document.querySelector('#resumen');
+      if (resumen) resumen.textContent = 'No se pudieron cargar los datos.';
+    });
+  </script>
+</Base>

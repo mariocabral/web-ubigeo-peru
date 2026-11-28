@@ -11,6 +11,7 @@
 //   {departamento,provincia,distrito}.geojson   base simplificada
 //   detalle/<nivel>/<dd>.geojson                 detalle completo de las unidades del departamento dd
 //   indice.json                                  { nivel: { ubigeo: { nombre, ..., bbox, vecinos[] } } }
+//   tabla.json                                   filas distritales para la vista de tabla
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import mapshaper from 'mapshaper';
@@ -71,9 +72,18 @@ async function leerFuente() {
   return JSON.parse(r['fuente.json'].toString());
 }
 
-/** Adapta los atributos de la fuente (ubigeo, distrito, provincia, departamen) a un esquema propio. */
+const numeroONulo = (v) => {
+  const n = Number(String(v ?? '').trim());
+  return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Adapta los atributos de la fuente (ubigeo, distrito, provincia, departamen) a un esquema propio.
+ * Devuelve la colección para la geometría y las filas de la tabla (con población y superficie).
+ */
 function normalizar(crudo) {
   const vistos = new Set();
+  const filas = [];
   const features = crudo.features
     .filter((f) => f.geometry)
     .map((f) => {
@@ -82,6 +92,15 @@ function normalizar(crudo) {
       if (!/^\d{6}$/.test(ubigeo)) throw new Error(`Ubigeo inválido: ${p.ubigeo}`);
       if (vistos.has(ubigeo)) throw new Error(`Ubigeo duplicado: ${ubigeo}`);
       vistos.add(ubigeo);
+      const provincia = PROVINCIAS_CORREGIDAS[ubigeo.slice(0, 4)] ?? p.provincia.trim();
+      filas.push({
+        ubigeo,
+        departamento: p.departamen.trim(),
+        provincia,
+        distrito: p.distrito.trim(),
+        poblacion: numeroONulo(p.poblacion),
+        superficie: numeroONulo(p.superficie), // km²
+      });
       return {
         type: 'Feature',
         geometry: f.geometry,
@@ -90,12 +109,13 @@ function normalizar(crudo) {
           ubigeo_prov: ubigeo.slice(0, 4),
           ubigeo_dep: ubigeo.slice(0, 2),
           distrito: p.distrito.trim(),
-          provincia: PROVINCIAS_CORREGIDAS[ubigeo.slice(0, 4)] ?? p.provincia.trim(),
+          provincia,
           departamento: p.departamen.trim(),
         },
       };
     });
-  return { type: 'FeatureCollection', features };
+  filas.sort((a, b) => a.ubigeo.localeCompare(b.ubigeo));
+  return { fc: { type: 'FeatureCollection', features }, filas };
 }
 
 const redondeador = (decimales) => {
@@ -183,7 +203,7 @@ async function procesarNivel(nivel, fc) {
 const kb = async (archivo) => Math.round((await fs.stat(archivo)).size / 1024);
 
 const inicio = Date.now();
-const fc = normalizar(await leerFuente());
+const { fc, filas } = normalizar(await leerFuente());
 // public/data es generado: se limpia para no dejar archivos de detalle obsoletos.
 await fs.rm(SALIDA, { recursive: true, force: true });
 await fs.mkdir(SALIDA, { recursive: true });
@@ -211,4 +231,6 @@ for (const nivel of ['departamento', 'provincia', 'distrito']) {
 }
 await fs.writeFile(path.join(SALIDA, 'indice.json'), JSON.stringify(indice));
 console.log(`  indice.json ${await kb(path.join(SALIDA, 'indice.json'))} KB`);
+await fs.writeFile(path.join(SALIDA, 'tabla.json'), JSON.stringify(filas));
+console.log(`  tabla.json  ${await kb(path.join(SALIDA, 'tabla.json'))} KB (${filas.length} filas)`);
 console.log(`Geometría lista en public/data (${Date.now() - inicio} ms)`);

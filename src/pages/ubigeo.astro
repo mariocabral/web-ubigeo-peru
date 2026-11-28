@@ -1,0 +1,144 @@
+---
+// Explica qué es el ubigeo y cómo se forma. Página 100% estática: los ejemplos y las cifras se
+// calculan en build a partir de public/data/tabla.json (lo genera scripts/build-geo.mjs).
+// Contenido adaptado de https://es.wikipedia.org/wiki/Ubigeo (CC BY-SA 4.0).
+import fs from 'node:fs';
+import path from 'node:path';
+import Base from '../layouts/Base.astro';
+import { DEPARTAMENTOS } from '../lib/departamentos';
+import type { FilaUbigeo } from '../lib/tabla';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const filas: FilaUbigeo[] = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), 'public/data/tabla.json'), 'utf8'),
+);
+const porUbigeo = new Map(filas.map((f) => [f.ubigeo, f]));
+const cifras = {
+  departamentos: new Set(filas.map((f) => f.ubigeo.slice(0, 2))).size,
+  provincias: new Set(filas.map((f) => f.ubigeo.slice(0, 4))).size,
+  distritos: filas.length,
+};
+const formato = new Intl.NumberFormat('es-PE');
+
+/** Descompone un ubigeo distrital en sus 3 pares de dígitos, con nombres. */
+function anatomia(ubigeo: string) {
+  const f = porUbigeo.get(ubigeo);
+  if (!f) throw new Error(`Ubigeo de ejemplo inexistente en los datos: ${ubigeo}`);
+  return [
+    { digitos: ubigeo.slice(0, 2), nivel: 'Departamento', nombre: DEPARTAMENTOS[ubigeo.slice(0, 2)] ?? f.departamento, codigo: ubigeo.slice(0, 2) },
+    { digitos: ubigeo.slice(2, 4), nivel: 'Provincia', nombre: f.provincia, codigo: ubigeo.slice(0, 4) },
+    { digitos: ubigeo.slice(4, 6), nivel: 'Distrito', nombre: f.distrito, codigo: ubigeo },
+  ];
+}
+const ejemplos = ['010101', '150132'].map((u) => ({ ubigeo: u, partes: anatomia(u) }));
+const enMapa = (codigo: string) => `${base}?u=${codigo}`;
+---
+<Base
+  titulo="¿Qué es el ubigeo?"
+  descripcion="Cómo se forma el código de ubicación geográfica (ubigeo) del Perú"
+  seccion="ubigeo"
+>
+  <main class="contenido">
+    <article class="articulo">
+      <h1>¿Qué es el ubigeo?</h1>
+      <p class="entradilla">
+        <strong>Ubigeo</strong> es la sigla de <strong>Código de Ubicación Geográfica</strong>. Lo usan
+        el INEI, el RENIEC y la ONPE para identificar las circunscripciones territoriales del Perú:
+        departamentos, provincias y distritos.
+      </p>
+
+      <h2>Cómo se lee</h2>
+      <p>
+        Es un número de <strong>seis cifras</strong>: dos dígitos por cada nivel de la división
+        político-administrativa. Cada nivel se lee dentro del anterior. El código de un distrito
+        incluye el de su provincia y el de su departamento.
+      </p>
+
+      {ejemplos.map(({ ubigeo, partes }) => (
+        <figure class="anatomia">
+          <div class="anatomia-codigo" aria-hidden="true">
+            {partes.map((p, i) => <span class={`par par-${i}`}>{p.digitos}</span>)}
+          </div>
+          <figcaption>
+            <ol class="anatomia-partes">
+              {partes.map((p, i) => (
+                <li class={`par-${i}`}>
+                  <code>{p.digitos}</code>
+                  <span class="anatomia-nivel">{p.nivel}</span>
+                  <a href={enMapa(p.codigo)}>{p.nombre}</a>
+                  <code class="anatomia-prefijo">{p.codigo}</code>
+                </li>
+              ))}
+            </ol>
+            <p class="solo-lectores">Ubigeo {ubigeo}</p>
+          </figcaption>
+        </figure>
+      ))}
+
+      <p>
+        Por eso en el <a href={base}>mapa</a> basta escribir el principio de un código.
+        Con <strong>2 dígitos</strong> se ve un departamento, con <strong>4</strong> una provincia
+        y con <strong>6</strong> un distrito. Un prefijo parcial, como <code>15</code> o
+        <code>1501</code>, resalta todas las unidades que empiezan así.
+      </p>
+
+      <h2>Cómo se numera cada nivel</h2>
+      <dl class="reglas">
+        <dt>Departamento <code>DD····</code></dt>
+        <dd>
+          Va de <code>01</code> (Amazonas) a <code>25</code> (Ucayali). Si se crea un departamento, recibe
+          el número siguiente al último existente.
+        </dd>
+        <dt>Provincia <code>··PP··</code></dt>
+        <dd>
+          El <code>01</code> es la provincia donde está la capital del departamento. Las demás siguen en orden
+          ascendente. Una provincia nueva recibe el número siguiente al de la última de su departamento.
+          Ejemplo: de <code>0101</code> (Chachapoyas, Amazonas) a <code>2504</code> (Purús, Ucayali).
+        </dd>
+        <dt>Distrito <code>····DD</code></dt>
+        <dd>
+          El <code>01</code> es el distrito capital de la provincia. Los demás siguen en orden ascendente,
+          y uno nuevo recibe el número siguiente al del último de su provincia. Ejemplo: de
+          <code>010101</code> (Chachapoyas) a <code>250401</code> (Purús).
+        </dd>
+      </dl>
+      <p class="nota">
+        Como las unidades nuevas van al final, el orden de los códigos no es alfabético.
+        Además, un código no se reutiliza para otro lugar.
+      </p>
+
+      <h2>Códigos departamentales</h2>
+      <ul class="departamentos">
+        {Object.entries(DEPARTAMENTOS).map(([codigo, nombre]) => (
+          <li><a href={enMapa(codigo)}><code>{codigo}</code> {nombre}</a></li>
+        ))}
+      </ul>
+
+      <h2>En esta web</h2>
+      <ul>
+        <li>
+          Los datos tienen <strong>{formato.format(cifras.departamentos)} departamentos</strong>,
+          <strong> {formato.format(cifras.provincias)} provincias</strong> y
+          <strong> {formato.format(cifras.distritos)} distritos</strong>. Todos se pueden consultar en la
+          <a href={`${base}tabla/`}>tabla</a>.
+        </li>
+        <li>
+          Se usa la <strong>codificación del INEI</strong>. El RENIEC tiene una codificación propia y
+          algunos códigos no coinciden con los del INEI. Hay que tenerlo en cuenta al cruzar datos de
+          ambas fuentes.
+        </li>
+        <li>
+          En el mapa, las <strong>vecinas</strong> de una unidad son las del mismo nivel que comparten
+          un borde con ella.
+        </li>
+      </ul>
+
+      <footer class="fuente">
+        Contenido adaptado del artículo
+        <a href="https://es.wikipedia.org/wiki/Ubigeo" rel="noopener">«Ubigeo» de Wikipedia</a>,
+        disponible bajo la licencia
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" rel="noopener license">CC BY-SA 4.0</a>.
+      </footer>
+    </article>
+  </main>
+</Base>

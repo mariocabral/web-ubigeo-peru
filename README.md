@@ -14,6 +14,12 @@ Web interactiva que muestra los ubigeos del Perú en un mapa. Mientras escribes 
 
 También se puede hacer clic en una unidad para cargar su ubigeo, y compartir una vista con `?u=150101`.
 
+La barra de navegación tiene tres secciones:
+
+- **Mapa** (`/`): búsqueda por ubigeo sobre el mapa.
+- **¿Qué es el ubigeo?** (`/ubigeo/`): cómo se forma el código, con ejemplos y los 25 códigos departamentales. Contenido adaptado de [Wikipedia](https://es.wikipedia.org/wiki/Ubigeo) (CC BY-SA 4.0).
+- **Tabla** (`/tabla/`): todos los distritos, con búsqueda por nombre o código, filtros por departamento y provincia, orden por columna y paginación. Los filtros quedan en la URL (`?q=&dep=&prov=`).
+
 Sobre el mapa hay controles para mostrar u ocultar los **límites**, alternar el mapa base entre la vista clara y la **vista detallada**, y ajustar la **transparencia** de los colores.
 
 ## Stack
@@ -46,9 +52,12 @@ src/lib/colores.ts                Paleta y opacidades según la transparencia (s
 src/lib/estilos.ts                Une las vistas del mapa base (claro/detallado) en un solo estilo
 src/scripts/mapa.ts               MapLibre + DOM
 src/scripts/controles.ts          Controles del mapa: interruptores Límites y Vista detallada, barra de Transparencia
-src/pages/index.astro             Página
+src/layouts/Base.astro            Esqueleto común + barra de navegación
+src/pages/                        index (mapa), ubigeo (explicación), tabla
+src/scripts/tabla.ts              Vista de tabla (DOM)
+src/lib/tabla.ts                  Lógica pura de la tabla: filtros, orden, paginación
 public/_headers                   CSP y cabeceras de seguridad (Netlify / Cloudflare Pages)
-tests/                            ubigeo, colores y estilos (vitest)
+tests/                            ubigeo, colores, estilos y tabla (vitest)
 ```
 
 ### Datos generados (`public/data/`)

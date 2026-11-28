@@ -11,7 +11,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 
-.app { display: grid; grid-template-columns: 320px 1fr; height: 100dvh; }
+/* Página del mapa: barra arriba y el mapa ocupa el resto de la pantalla. */
+.pagina-mapa { display: grid; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
+.app { display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
 .panel {
   padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem;
   border-right: 1px solid #e5e7eb; background: #fff; overflow-y: auto;
@@ -39,6 +41,7 @@ html, body { margin: 0; height: 100%; }
 
 @media (max-width: 720px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .panel { max-height: 40dvh; }
   .panel { border-right: 0; border-bottom: 1px solid #e5e7eb; padding: 1rem; }
   .leyenda { display: none; }
 }
@@ -71,3 +74,116 @@ html, body { margin: 0; height: 100%; }
 .control-mapa .deslizador input { width: 100%; margin: 0; accent-color: var(--color-principal); cursor: pointer; }
 
 .control-mapa input:focus-visible { outline: 2px solid var(--color-principal); outline-offset: 2px; }
+
+/* ---------- Barra de navegación ---------- */
+.solo-lectores {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.barra {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.25rem;
+  padding: 0.55rem 1.25rem; background: var(--color-texto); color: #fff;
+}
+.barra a { color: inherit; text-decoration: none; }
+.barra-marca { font-weight: 700; letter-spacing: 0.01em; }
+.barra nav ul { display: flex; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.barra nav a {
+  display: block; padding: 0.35rem 0.7rem; border-radius: 6px;
+  font-size: 0.9rem; color: #d1d5db;
+}
+.barra nav a:hover { background: rgb(255 255 255 / 0.08); color: #fff; }
+.barra nav a[aria-current='page'] { background: rgb(255 255 255 / 0.14); color: #fff; font-weight: 600; }
+.barra a:focus-visible, .barra button:focus-visible, .barra input:focus-visible {
+  outline: 2px solid var(--color-vecino); outline-offset: 2px;
+}
+.barra-busqueda { display: flex; gap: 0.35rem; margin-left: auto; }
+.barra-busqueda input {
+  width: 11rem; padding: 0.35rem 0.6rem; border: 1px solid #4b5563; border-radius: 6px;
+  background: #2d333b; color: #fff; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.barra-busqueda input::placeholder { color: #9ca3af; font-family: system-ui, sans-serif; }
+.barra-busqueda button {
+  padding: 0.35rem 0.7rem; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--color-principal); color: #fff; font-size: 0.85rem; font-weight: 600;
+}
+
+/* ---------- Páginas de contenido ---------- */
+.contenido { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; line-height: 1.6; }
+.contenido-ancho { max-width: 72rem; }
+.contenido h1 { font-size: 1.75rem; margin: 0 0 1rem; line-height: 1.2; }
+.contenido h2 { font-size: 1.2rem; margin: 2.25rem 0 0.75rem; }
+.contenido a { color: #a61b2e; }
+.contenido code {
+  font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #f1f0ec; padding: 0.05em 0.3em; border-radius: 4px;
+}
+.entradilla { font-size: 1.08rem; }
+.nota { color: var(--color-suave); font-size: 0.92rem; }
+.fuente { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: var(--color-suave); }
+
+/* Anatomía de un ubigeo: los 3 pares de dígitos con su nivel. */
+.anatomia {
+  margin: 1.25rem 0; padding: 1rem 1.25rem; border: 1px solid #e5e7eb; border-radius: 10px;
+  display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.5rem; align-items: center; background: #fff;
+}
+.anatomia-codigo { display: flex; gap: 0.2rem; font: 700 2rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.par { padding: 0.1rem 0.35rem; border-radius: 6px; }
+.par-0 { --tono: #d7263d; }
+.par-1 { --tono: #e07a1f; }
+.par-2 { --tono: #2a7f62; }
+.anatomia-codigo .par { color: var(--tono); background: color-mix(in srgb, var(--tono) 12%, transparent); }
+.anatomia-partes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.92rem; }
+.anatomia-partes li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; align-items: baseline; }
+.anatomia-partes li > code:first-child { color: var(--tono); font-weight: 700; background: none; padding: 0; }
+.anatomia-nivel { color: var(--color-suave); min-width: 6.5rem; }
+.anatomia-prefijo { color: var(--color-suave); font-size: 0.8rem; }
+@media (max-width: 560px) { .anatomia { grid-template-columns: 1fr; } }
+
+.reglas dt { font-weight: 600; margin-top: 0.9rem; }
+.reglas dd { margin: 0.2rem 0 0; }
+.departamentos {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.35rem;
+}
+.departamentos a {
+  display: block; padding: 0.35rem 0.6rem; border: 1px solid #e5e7eb; border-radius: 6px;
+  text-decoration: none; color: var(--color-texto); background: #fff;
+}
+.departamentos a:hover { border-color: var(--color-principal); }
+.departamentos code { color: var(--color-principal); background: none; padding: 0; font-weight: 700; }
+
+/* ---------- Tabla ---------- */
+.filtros { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; margin-bottom: 0.75rem; }
+.campo { display: grid; gap: 0.2rem; }
+.campo-texto { flex: 1 1 16rem; }
+.campo label { font-size: 0.8rem; color: var(--color-suave); }
+.campo input, .campo select {
+  font: inherit; font-size: 0.92rem; padding: 0.45rem 0.6rem;
+  border: 1px solid #d1d5db; border-radius: 6px; background: #fff; min-width: 12rem;
+}
+.campo input:focus-visible, .campo select:focus-visible, .boton-secundario:focus-visible,
+.tabla th button:focus-visible, .tabla a:focus-visible {
+  outline: 2px solid var(--color-principal); outline-offset: 1px;
+}
+.boton-secundario {
+  font: inherit; font-size: 0.9rem; padding: 0.45rem 0.9rem; cursor: pointer;
+  border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: var(--color-texto);
+}
+.boton-secundario:disabled { opacity: 0.45; cursor: default; }
+.resumen { margin: 0 0 0.5rem; font-size: 0.9rem; color: var(--color-suave); }
+.tabla-contenedor { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.88rem; line-height: 1.35; }
+.tabla th, .tabla td { padding: 0.45rem 0.75rem; text-align: left; border-bottom: 1px solid #f0f0ee; white-space: nowrap; }
+.tabla thead th { position: sticky; top: 0; background: #f7f7f5; border-bottom: 1px solid #e5e7eb; padding: 0; }
+.tabla th button {
+  all: unset; box-sizing: border-box; display: block; width: 100%; padding: 0.55rem 0.75rem;
+  font-weight: 600; cursor: pointer;
+}
+.tabla th button::after { content: ' ↕'; color: #b4b8be; font-weight: 400; }
+.tabla th[aria-sort='ascending'] button::after { content: ' ↑'; color: var(--color-principal); }
+.tabla th[aria-sort='descending'] button::after { content: ' ↓'; color: var(--color-principal); }
+.tabla .numero, .tabla th.numero button { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla tbody tr:hover { background: #fbfaf7; }
+.tabla .codigo a { font: 600 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--color-principal); }
+.tabla .vacio { text-align: center; color: var(--color-suave); padding: 2rem; white-space: normal; }
+.paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.9rem; }
