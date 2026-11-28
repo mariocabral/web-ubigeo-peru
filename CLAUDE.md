@@ -12,5 +12,5 @@ Contexto completo del proyecto (decisiones, arquitectura, problemas conocidos y 
 - Insertar texto en el DOM con `textContent`, nunca con `innerHTML`.
 - Si se agrega un recurso externo, actualizar la CSP en `public/_headers`.
 - Código y textos de UI en español.
-- Antes de dar algo por terminado: `npm test` y `npm run build`.
+- Antes de dar algo por terminado: `pnpm test` y `pnpm build`.
 - Al cerrar una tarea relevante, actualizar la sección "Pendientes" de `Proyect.md`.

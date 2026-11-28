@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
+  "packageManager": "pnpm@10.34.6",
   "scripts": {
     "geo": "node scripts/build-geo.mjs",
-    "predev": "npm run geo",
+    "predev": "pnpm run geo",
     "dev": "astro dev",
-    "prebuild": "npm run geo",
+    "prebuild": "pnpm run geo",
     "build": "astro build",
     "preview": "astro preview",
     "test": "vitest run"

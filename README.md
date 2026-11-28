@@ -23,14 +23,14 @@ También se puede hacer clic en una unidad para cargar su ubigeo, y compartir un
 ## Uso
 
 ```bash
-npm install
-npm run dev       # genera public/data y levanta http://localhost:4321
-npm run build     # genera public/data y el sitio estático en dist/
-npm run preview
-npm test          # tests de la lógica de resolución (vitest)
+pnpm install
+pnpm dev          # genera public/data y levanta http://localhost:4321
+pnpm build        # genera public/data y el sitio estático en dist/
+pnpm preview
+pnpm test         # tests de la lógica de resolución (vitest)
 ```
 
-`npm run geo` regenera solo los datos.
+`pnpm geo` regenera solo los datos.
 
 ## Estructura
 

@@ -77,12 +77,12 @@ Comportamiento de `mapa.ts`:
 ## Comandos
 
 ```bash
-npm install
-npm run dev       # predev: npm run geo → astro dev (http://localhost:4321)
-npm run build     # prebuild: npm run geo → dist/
-npm run preview
-npm test          # vitest run
-npm run geo       # solo regenerar public/data
+pnpm install
+pnpm dev          # predev: pnpm run geo → astro dev (http://localhost:4321)
+pnpm build        # prebuild: pnpm run geo → dist/
+pnpm preview
+pnpm test         # vitest run
+pnpm geo          # solo regenerar public/data
 ```
 
 Versiones: Node ≥ 22 (`.nvmrc`), astro ^7.4.13, maplibre-gl ^6.20.0, mapshaper ^0.8.14,
@@ -103,7 +103,7 @@ topojson-client ^3.1.0, vitest ^3.2.0.
   de Vite sobre chunks grandes es esperada.
 - **Entorno de la sesión inicial:** se generó desde una sesión sin permiso de borrado, por eso no
   se inicializó git. Si `node_modules` o `dist` quedaron inconsistentes:
-  `rm -rf node_modules dist && npm install`.
+  `rm -rf node_modules dist && pnpm install`.
 - La única unidad sin vecinos es `211302 ANAPIA` (isla del lago Titicaca). Es correcto.
 
 ## Pendientes / próximos pasos
@@ -113,7 +113,7 @@ topojson-client ^3.1.0, vitest ^3.2.0.
    y ajustar `normalizar()` si cambian los nombres de campos.
 2. **INEI vs RENIEC:** algunos ubigeos difieren entre ambas codificaciones. Decidir cuál usar
    (o mantener una tabla de equivalencias).
-3. `git init` y primer commit.
+3. ~~`git init` y primer commit.~~ Hecho. Gestor de paquetes: pnpm (`packageManager` en `package.json`).
 4. Decidir qué cuenta como "vecino" en consultas parciales. Hoy se usan las unidades del mismo
    nivel (escribir `15` resalta departamentos vecinos; con un prefijo de distrito, los distritos
    vecinos). Hay que confirmar que es lo que se quiere.
